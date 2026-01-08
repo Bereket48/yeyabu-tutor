@@ -2,7 +2,7 @@
 
 ## Project Overview
 
-This app is a tool that ....................
+A web application that helps students understand math questions by extracting text from images or text input and generating guided reasoning hints in Amharic using AWS Bedrock.
 
 The backend pipeline includes:
 
