@@ -310,7 +310,8 @@
 //     </div>
 //   );
 // }
-
+//***************************************************************************************************** */
+//***************************************************************************************************** */
 //Version-FIVE- - Text input added and OCR by Vision Ai only -
 // Inputs: image upload, PDF drag-select (with page navigation), text input
 // OCR: Anthropic Cloude Vision LLM for images/PDF crops
@@ -522,6 +523,7 @@ export default function App() {
     sourceType = null,
     pageNumber = null,
     confirmedText = null,
+    skipConfirm = false,//Needed to avoid infinite loop on OCR confirmation
   } = {}) => {
     setLoading(true);
     const fd = new FormData();
@@ -542,8 +544,12 @@ export default function App() {
       fd.append("source_type", "image");
     }
 
-    fd.append("confirm_session", sessionConfirm);
-    fd.append("confirm_question", questionConfirm);
+    // fd.append("confirm_session", sessionConfirm);// Moved below to conditionally include based on skipConfirm
+    // fd.append("confirm_question", questionConfirm);
+if (!skipConfirm) {
+  fd.append("confirm_session", sessionConfirm);
+  fd.append("confirm_question", questionConfirm);
+}
 
     const res = await fetch("http://localhost:3001/api/process-question", {
       method: "POST",
@@ -558,8 +564,16 @@ export default function App() {
     const data = await res.json();
     setLoading(false);
 
-    if (data.needs_confirmation) {
-      setOcrPreview(data.ocr_result);
+    // if (data.needs_confirmation) {//Backend ↔ Frontend contract mismatch
+    //   setOcrPreview(data.ocr_result);
+    //   return;
+    // }
+    if (data.status === "ocr_confirmation_required") {
+      // Updated contract to align with backend's response
+      setOcrPreview({
+        question_text: data.ocr_text,
+        metadata: data.metadata,
+      });
       return;
     }
 
@@ -570,10 +584,17 @@ export default function App() {
     }
   };
 
-  const confirmOCR = () => {
-    submitQuestion({ confirmedText: ocrPreview.question_text });
-    setOcrPreview(null);
-  };
+  // const confirmOCR = () => {// Old version without skipConfirm
+  //   submitQuestion({ confirmedText: ocrPreview.question_text });
+  //   setOcrPreview(null);
+  // };
+const confirmOCR = () => {
+  submitQuestion({
+    confirmedText: ocrPreview.question_text,
+    skipConfirm: true,
+  });
+  setOcrPreview(null);
+};
 
   /* ================================
      UI

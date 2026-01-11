@@ -600,9 +600,7 @@
 
 //************************************************************************** */
 //************************************************************************** */
-// Version-SIX- - The above code but creating Bedrock client only once outside the endpoint for efficiency
-// What's changed: Bedrock client instantiation moved outside the endpoint handler to avoid recreating it on every request, improving performance.
-//Other change : Added more robust error handling and logging for each stage of the pipeline
+// Version-SIX- - The above code but 1. used Bedrock client only once outside the endpoint for efficiency.Bedrock client instantiation moved outside the endpoint handler to avoid recreating it on every request, improving performance. 2. Added basic rate limiting middleware to prevent abuse. 3. Improved error handling and responses using pino for logging (helpful for CloudWatch integration).
 import express from "express";
 import cors from "cors";
 import multer from "multer";
@@ -614,7 +612,19 @@ import {
 import { TextDecoder } from "util";
 import fetch from "node-fetch";
 import rateLimit from "express-rate-limit";
+import pino from "pino"; //npm install pino
+dotenv.config();
+const logger = pino({
+  level: "info",
+  transport: {
+    target: "pino-pretty", // optional for local dev. npm install pino-pretty
+    options: { colorize: true },
+  },
+});
 
+const app = express();
+app.use(cors());
+app.use(express.json());
 /* ================================
    Basic Rate Limiting Middleware
 ================================ */
@@ -627,13 +637,7 @@ const limiter = rateLimit({
 });
 
 // Apply to our main endpoint only
-app.use("/api/process-question", limiter);// Apply rate limiting middleware to the specific endpoint
-
-dotenv.config(); // Load environment variables from .env
-const app = express();
-app.use(cors());
-app.use(express.json());
-
+app.use("/api/process-question", limiter); // Apply rate limiting middleware to the specific endpoint
 /* ================================
    ENVIRONMENT VARIABLES
 ================================ */
@@ -745,8 +749,16 @@ app.post(
             //Prevents sending empty questions to RAG → safer and cleaner.
             return res.status(422).json({ error: "No text detected in image" });
           }
+          // } catch (ocrErr) {
+          //   console.error("Bedrock OCR error:", ocrErr);
+          //   return res.status(500).json({ error: "OCR failed" });// Improved error handling below using pino-pretty
+          // }
         } catch (ocrErr) {
-          console.error("Bedrock OCR error:", ocrErr);
+          logger.error({
+            stage: "OCR",
+            message: "Bedrock OCR failed",
+            error: ocrErr,
+          });
           return res.status(500).json({ error: "OCR failed" });
         }
       } else {
@@ -828,8 +840,15 @@ ${normalized.question_text}
 
         const ragOutput = JSON.parse(new TextDecoder().decode(ragResp.body));
         hints = ragOutput?.content?.[0]?.text || hints;
+        // } catch (ragErr) {
+        //   console.error("Bedrock RAG error:", ragErr);// Improved error handling below using pino-pretty
+        // }
       } catch (ragErr) {
-        console.error("Bedrock RAG error:", ragErr);
+        logger.error({
+          stage: "RAG",
+          message: "Bedrock RAG failed",
+          error: ragErr,
+        });
       }
 
       /* ================================
@@ -856,14 +875,34 @@ ${normalized.question_text}
 
           const ttsData = await ttsResp.json();
           audioBase64 = ttsData.audio || null;
+          // } catch (ttsErr) {
+          //   console.error("Addis TTS error:", ttsErr);// Improved error handling below using pino-pretty
+          // }
         } catch (ttsErr) {
-          console.error("Addis TTS error:", ttsErr);
+          logger.error({
+            stage: "TTS",
+            message: "Addis TTS failed",
+            error: ttsErr,
+          });
         }
       }
-
+      logger.info({
+        stage: "pipeline",
+        status: "success",
+        pageNumber: page_number || null,
+        sourceType: req.body.source_type || "text_input",
+      });
       res.json({ text: hints, audio: audioBase64 });
+      // } catch (err) {
+      //   console.error("Pipeline error:", err);
+      //   res.status(500).json({ error: "Processing failed" });// Improved error handling below using pino-pretty
+      // }
     } catch (err) {
-      console.error("Pipeline error:", err);
+      logger.error({
+        stage: "pipeline",
+        message: "Unexpected error",
+        error: err,
+      });
       res.status(500).json({ error: "Processing failed" });
     }
   }
@@ -872,6 +911,9 @@ ${normalized.question_text}
 /* ================================
    Start server
 ================================ */
-app.listen(3001, () =>
-  console.log("✅ Server running on http://localhost:3001")
-);
+// app.listen(3001, () =>
+//   console.log("✅ Server running on http://localhost:3001")
+// );
+app.listen(3001, () => {
+  logger.info({ stage: "server", message: "Server running", port: 3001 }); //Using pino logger
+});
