@@ -613,6 +613,21 @@ import {
 } from "@aws-sdk/client-bedrock-runtime";
 import { TextDecoder } from "util";
 import fetch from "node-fetch";
+import rateLimit from "express-rate-limit";
+
+/* ================================
+   Basic Rate Limiting Middleware
+================================ */
+const limiter = rateLimit({
+  windowMs: 60 * 1000, // 1 minute
+  max: 2, // max 10 requests per IP per minute
+  standardHeaders: true, // return rate limit info in headers
+  legacyHeaders: false,
+  message: "⚠️ Too many requests, please try again later.",
+});
+
+// Apply to our main endpoint only
+app.use("/api/process-question", limiter);// Apply rate limiting middleware to the specific endpoint
 
 dotenv.config(); // Load environment variables from .env
 const app = express();
