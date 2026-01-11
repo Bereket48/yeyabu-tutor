@@ -600,24 +600,342 @@
 
 //************************************************************************** */
 //************************************************************************** */
-// Version-SIX- - The above code but 1. used Bedrock client only once outside the endpoint for efficiency.Bedrock client instantiation moved outside the endpoint handler to avoid recreating it on every request, improving performance. 2. Added basic rate limiting middleware to prevent abuse. 3. Improved error handling and responses using pino for logging (helpful for CloudWatch integration).
+// // Version-SIX- - The above code but 1. used Bedrock client only once outside the endpoint for efficiency. Bedrock client instantiation moved outside the endpoint handler to avoid recreating it on every request, improving performance. 2. Added basic ****RATE LIMITING***** middleware to prevent abuse. 3.Improved error handling and responses using *****PINO***** for logging (helpful for CloudWatch integration).
+// import express from "express";
+// import cors from "cors";
+// import multer from "multer";
+// import dotenv from "dotenv";
+// import {
+//   BedrockRuntimeClient,
+//   InvokeModelCommand,
+// } from "@aws-sdk/client-bedrock-runtime";
+// import { TextDecoder } from "util";
+// import fetch from "node-fetch";
+// import rateLimit from "express-rate-limit";
+// import pino from "pino"; //npm install pino
+// dotenv.config();
+// const logger = pino({
+//   level: "info",
+//   transport: {
+//     target: "pino-pretty", // optional for local dev. npm install pino-pretty
+//     options: { colorize: true },
+//   },
+// });
+
+// const app = express();
+// app.use(cors());
+// app.use(express.json());
+// /* ================================
+//    Basic Rate Limiting Middleware
+// ================================ */
+// const limiter = rateLimit({
+//   windowMs: 60 * 1000, // 1 minute
+//   max: 2, // max 10 requests per IP per minute
+//   standardHeaders: true, // return rate limit info in headers
+//   legacyHeaders: false,
+//   message: "⚠️ Too many requests, please try again later.",
+// });
+
+// // Apply to our main endpoint only
+// app.use("/api/process-question", limiter); // Apply rate limiting middleware to the specific endpoint
+// /* ================================
+//    ENVIRONMENT VARIABLES
+// ================================ */
+// const ADDIS_API_KEY = process.env.ADDIS_API_KEY;
+// const AWS_REGION = process.env.AWS_REGION || "us-east-1";
+// const BEDROCK_OCR_MODEL_ID =
+//   process.env.BEDROCK_OCR_MODEL_ID || "your-ocr-model-id";
+// const BEDROCK_RAG_MODEL_ID =
+//   process.env.BEDROCK_RAG_MODEL_ID || "your-kb-aware-model-id";
+
+// if (!ADDIS_API_KEY) console.warn("⚠️ Missing Addis API key");
+
+// /* ================================
+//    Multer for file uploads with limits
+// ================================ */
+// const upload = multer({
+//   storage: multer.memoryStorage(),
+//   limits: {
+//     fileSize: 5 * 1024 * 1024, // 5 MB safety limit
+//   },
+// });
+
+// /* ================================
+//    ✅ Create Bedrock client ONCE
+//    (AWS best practice)
+// ================================ */
+// const bedrockClient = new BedrockRuntimeClient({
+//   region: AWS_REGION,
+// });
+
+// /* ================================
+//    Normalize OCR text for RAG ingestion
+// ================================ */
+// function normalizeForRAG(ocrText) {
+//   const normalized = ocrText
+//     .replace(/\r\n/g, "\n")
+//     .replace(/[ ]{2,}/g, " ")
+//     .trim();
+
+//   return {
+//     question_text: normalized,
+//     metadata: {
+//       source: "ocr_pipeline",
+//       timestamp: new Date().toISOString(),
+//     },
+//   };
+// }
+
+// /* ================================
+//    Core endpoint
+// ================================ */
+// app.post(
+//   "/api/process-question",
+//   upload.single("input_file"), // parse incoming file
+//   async (req, res) => {
+//     try {
+//       const { text_input, confirm_session, confirm_question, page_number } =
+//         req.body;
+
+//       let ocrText = ""; // Placeholder for OCR text
+
+//       /* ================================
+//          1. Text input
+//       ================================ */
+//       if (text_input) {
+//         ocrText = text_input;
+//       } else if (req.file) {
+//         /* ================================
+//          2. File input → OCR via vision LLM
+//       ================================ */
+//         try {
+//           const buffer = req.file.buffer;
+
+//           const ocrResp = await bedrockClient.send(
+//             new InvokeModelCommand({
+//               modelId: BEDROCK_OCR_MODEL_ID,
+//               contentType: "application/json",
+//               accept: "application/json",
+//               body: JSON.stringify({
+//                 anthropic_version: "bedrock-2023-05-31",
+//                 max_tokens: 1000,
+//                 messages: [
+//                   {
+//                     role: "user",
+//                     content: [
+//                       {
+//                         type: "image",
+//                         source: {
+//                           type: "base64",
+//                           media_type: "image/png",
+//                           data: buffer.toString("base64"),
+//                         },
+//                       },
+//                       {
+//                         type: "text",
+//                         text: "This is Amharic math. Extract all visible text exactly as written. Do not explain.",
+//                       },
+//                     ],
+//                   },
+//                 ],
+//               }),
+//             })
+//           );
+
+//           const ocrOutput = JSON.parse(new TextDecoder().decode(ocrResp.body));
+//           ocrText = ocrOutput.content?.[0]?.text || "";
+
+//           if (!ocrText.trim()) {
+//             //Prevents sending empty questions to RAG → safer and cleaner.
+//             return res.status(422).json({ error: "No text detected in image" });
+//           }
+//           // } catch (ocrErr) {
+//           //   console.error("Bedrock OCR error:", ocrErr);
+//           //   return res.status(500).json({ error: "OCR failed" });// Improved error handling below using pino-pretty
+//           // }
+//         } catch (ocrErr) {
+//           logger.error({
+//             stage: "OCR",
+//             message: "Bedrock OCR failed",
+//             error: ocrErr,
+//           });
+//           return res.status(500).json({ error: "OCR failed" });
+//         }
+//       } else {
+//         return res.status(400).json({ error: "No input provided" });
+//       }
+
+//       /* ================================
+//          3. Normalize OCR text
+//       ================================ */
+//       const normalized = normalizeForRAG(ocrText);
+
+//       /* ================================
+//          4. Check confirmation toggles
+//       ================================ */
+//       const sessionConfirmOn =
+//         confirm_session === true || confirm_session === "true";
+//       const questionConfirmOn =
+//         confirm_question === true || confirm_question === "true";
+
+//       if (sessionConfirmOn || questionConfirmOn) {
+//         return res.json({
+//           status: "ocr_confirmation_required",
+//           scope: sessionConfirmOn ? "session" : "question",
+//           ocr_text: normalized.question_text,
+//           metadata: {
+//             page_number: page_number || null,
+//             source: "ocr",
+//           },
+//           message: "የተለቀቀውን ጽሑፍ ያረጋግጡ ወይም ያስተካክሉ",
+//         });
+//       }
+
+//       /* ================================
+//          5. Send normalized text to KB-aware RAG
+//       ================================ */
+//       let hints = "ምንም መረጃ አልተገኘም";
+
+//       try {
+//         const prompt = `
+// You are a helpful Amharic math tutor.
+
+// Step 1 (internal, do NOT output):
+// - Identify the main math concept(s) in the question.
+// - Check if any known methods, formulas, or definitions from your knowledge base apply.
+
+// Step 2 (output only):
+// - Give only 1 or 2 reasoning hints that help the student think visually or intuitively.
+// - Use ONLY mathematical terms, methods, and phrasing that appear in the provided knowledge base.
+// - If the knowledge base does NOT contain a relevant method, say so clearly and give a very basic intuitive hint.
+// - Do NOT invent terminology, symbols, or strategies.
+// - If no known method applies, guide using intuition or reasoning instead.
+// - Do NOT give the final answer.
+// - Use Amharic only.
+// - Be encouraging and playful.
+// - Be concise (1-3 short sentences).
+
+// Question:
+// ${normalized.question_text}
+// `;
+
+//         const ragResp = await bedrockClient.send(
+//           new InvokeModelCommand({
+//             modelId: BEDROCK_RAG_MODEL_ID,
+//             contentType: "application/json",
+//             accept: "application/json",
+//             body: JSON.stringify({
+//               anthropic_version: "bedrock-2023-05-31",
+//               max_tokens: 300,
+//               temperature: 0.05,
+//               messages: [
+//                 {
+//                   role: "user",
+//                   content: [{ type: "text", text: prompt }],
+//                 },
+//               ],
+//             }),
+//           })
+//         );
+
+//         const ragOutput = JSON.parse(new TextDecoder().decode(ragResp.body));
+//         hints = ragOutput?.content?.[0]?.text || hints;
+//         // } catch (ragErr) {
+//         //   console.error("Bedrock RAG error:", ragErr);// Improved error handling below using pino-pretty
+//         // }
+//       } catch (ragErr) {
+//         logger.error({
+//           stage: "RAG",
+//           message: "Bedrock RAG failed",
+//           error: ragErr,
+//         });
+//       }
+
+//       /* ================================
+//          6. Addis TTS
+//       ================================ */
+//       let audioBase64 = null;
+//       if (ADDIS_API_KEY && hints) {
+//         try {
+//           const ttsResp = await fetch(
+//             "https://api.addisassistant.com/api/v1/audio",
+//             {
+//               method: "POST",
+//               headers: {
+//                 "X-API-Key": ADDIS_API_KEY,
+//                 "Content-Type": "application/json",
+//               },
+//               body: JSON.stringify({
+//                 text: hints,
+//                 language: "am",
+//                 stream: false,
+//               }),
+//             }
+//           );
+
+//           const ttsData = await ttsResp.json();
+//           audioBase64 = ttsData.audio || null;
+//           // } catch (ttsErr) {
+//           //   console.error("Addis TTS error:", ttsErr);// Improved error handling below using pino-pretty
+//           // }
+//         } catch (ttsErr) {
+//           logger.error({
+//             stage: "TTS",
+//             message: "Addis TTS failed",
+//             error: ttsErr,
+//           });
+//         }
+//       }
+//       logger.info({
+//         stage: "pipeline",
+//         status: "success",
+//         pageNumber: page_number || null,
+//         sourceType: req.body.source_type || "text_input",
+//       });
+//       res.json({ text: hints, audio: audioBase64 });
+//       // } catch (err) {
+//       //   console.error("Pipeline error:", err);
+//       //   res.status(500).json({ error: "Processing failed" });// Improved error handling below using pino-pretty
+//       // }
+//     } catch (err) {
+//       logger.error({
+//         stage: "pipeline",
+//         message: "Unexpected error",
+//         error: err,
+//       });
+//       res.status(500).json({ error: "Processing failed" });
+//     }
+//   }
+// );
+
+// /* ================================
+//    Start server
+// ================================ */
+// // app.listen(3001, () =>
+// //   console.log("✅ Server running on http://localhost:3001")
+// // );
+// app.listen(3001, () => {
+//   logger.info({ stage: "server", message: "Server running", port: 3001 }); //Using pino logger
+// });
+//************************************************************************** */
+//************************************************************************** */
+// Version-SEVEN- - The above code but DECOUPLED OCR and RAG services into separate modules for better maintainability and testability.
 import express from "express";
 import cors from "cors";
 import multer from "multer";
 import dotenv from "dotenv";
-import {
-  BedrockRuntimeClient,
-  InvokeModelCommand,
-} from "@aws-sdk/client-bedrock-runtime";
-import { TextDecoder } from "util";
 import fetch from "node-fetch";
 import rateLimit from "express-rate-limit";
-import pino from "pino"; //npm install pino
+import pino from "pino";
 dotenv.config();
+import { BedrockRuntimeClient } from "@aws-sdk/client-bedrock-runtime";
+import { runOCR } from "./services/ocrService.js";
+import { runRAG } from "./services/ragService.js";
+
 const logger = pino({
   level: "info",
   transport: {
-    target: "pino-pretty", // optional for local dev. npm install pino-pretty
+    target: "pino-pretty",
     options: { colorize: true },
   },
 });
@@ -630,26 +948,20 @@ app.use(express.json());
 ================================ */
 const limiter = rateLimit({
   windowMs: 60 * 1000, // 1 minute
-  max: 2, // max 10 requests per IP per minute
+  max: 2, // max 2 requests per IP per minute
   standardHeaders: true, // return rate limit info in headers
   legacyHeaders: false,
   message: "⚠️ Too many requests, please try again later.",
 });
 
-// Apply to our main endpoint only
 app.use("/api/process-question", limiter); // Apply rate limiting middleware to the specific endpoint
 /* ================================
    ENVIRONMENT VARIABLES
 ================================ */
 const ADDIS_API_KEY = process.env.ADDIS_API_KEY;
-const AWS_REGION = process.env.AWS_REGION || "us-east-1";
-const BEDROCK_OCR_MODEL_ID =
-  process.env.BEDROCK_OCR_MODEL_ID || "your-ocr-model-id";
-const BEDROCK_RAG_MODEL_ID =
-  process.env.BEDROCK_RAG_MODEL_ID || "your-kb-aware-model-id";
-
 if (!ADDIS_API_KEY) console.warn("⚠️ Missing Addis API key");
-
+const BEDROCK_OCR_MODEL_ID = process.env.BEDROCK_OCR_MODEL_ID;
+const BEDROCK_RAG_MODEL_ID = process.env.BEDROCK_RAG_MODEL_ID;
 /* ================================
    Multer for file uploads with limits
 ================================ */
@@ -658,14 +970,6 @@ const upload = multer({
   limits: {
     fileSize: 5 * 1024 * 1024, // 5 MB safety limit
   },
-});
-
-/* ================================
-   ✅ Create Bedrock client ONCE
-   (AWS best practice)
-================================ */
-const bedrockClient = new BedrockRuntimeClient({
-  region: AWS_REGION,
 });
 
 /* ================================
@@ -685,7 +989,9 @@ function normalizeForRAG(ocrText) {
     },
   };
 }
-
+const bedrockClient = new BedrockRuntimeClient({
+  region: process.env.AWS_REGION || "us-east-1",
+});
 /* ================================
    Core endpoint
 ================================ */
@@ -708,59 +1014,16 @@ app.post(
         /* ================================
          2. File input → OCR via vision LLM
       ================================ */
-        try {
-          const buffer = req.file.buffer;
-
-          const ocrResp = await bedrockClient.send(
-            new InvokeModelCommand({
-              modelId: BEDROCK_OCR_MODEL_ID,
-              contentType: "application/json",
-              accept: "application/json",
-              body: JSON.stringify({
-                anthropic_version: "bedrock-2023-05-31",
-                max_tokens: 1000,
-                messages: [
-                  {
-                    role: "user",
-                    content: [
-                      {
-                        type: "image",
-                        source: {
-                          type: "base64",
-                          media_type: "image/png",
-                          data: buffer.toString("base64"),
-                        },
-                      },
-                      {
-                        type: "text",
-                        text: "This is Amharic math. Extract all visible text exactly as written. Do not explain.",
-                      },
-                    ],
-                  },
-                ],
-              }),
-            })
-          );
-
-          const ocrOutput = JSON.parse(new TextDecoder().decode(ocrResp.body));
-          ocrText = ocrOutput.content?.[0]?.text || "";
-
-          if (!ocrText.trim()) {
-            //Prevents sending empty questions to RAG → safer and cleaner.
-            return res.status(422).json({ error: "No text detected in image" });
-          }
-          // } catch (ocrErr) {
-          //   console.error("Bedrock OCR error:", ocrErr);
-          //   return res.status(500).json({ error: "OCR failed" });// Improved error handling below using pino-pretty
-          // }
-        } catch (ocrErr) {
-          logger.error({
-            stage: "OCR",
-            message: "Bedrock OCR failed",
-            error: ocrErr,
-          });
-          return res.status(500).json({ error: "OCR failed" });
-        }
+        // try {
+        //   .................} catch (ocrErr) {
+        //   ......});
+        //   return res.status(500).json({ error: "OCR failed" });
+        // }
+        ocrText = await runOCR(
+          req.file?.buffer || text_input,
+          bedrockClient,
+          BEDROCK_OCR_MODEL_ID
+        ); // Decoupled OCR service, replacing the above commented code. Env. variables being passed for future flexibility.
       } else {
         return res.status(400).json({ error: "No input provided" });
       }
@@ -796,60 +1059,16 @@ app.post(
       ================================ */
       let hints = "ምንም መረጃ አልተገኘም";
 
-      try {
-        const prompt = `
-You are a helpful Amharic math tutor.
-
-Step 1 (internal, do NOT output):
-- Identify the main math concept(s) in the question.
-- Check if any known methods, formulas, or definitions from your knowledge base apply.
-
-Step 2 (output only):
-- Give only 1 or 2 reasoning hints that help the student think visually or intuitively.
-- Use ONLY mathematical terms, methods, and phrasing that appear in the provided knowledge base.
-- If the knowledge base does NOT contain a relevant method, say so clearly and give a very basic intuitive hint.
-- Do NOT invent terminology, symbols, or strategies.
-- If no known method applies, guide using intuition or reasoning instead.
-- Do NOT give the final answer.
-- Use Amharic only.
-- Be encouraging and playful.
-- Be concise (1-3 short sentences).
-
-Question:
-${normalized.question_text}
-`;
-
-        const ragResp = await bedrockClient.send(
-          new InvokeModelCommand({
-            modelId: BEDROCK_RAG_MODEL_ID,
-            contentType: "application/json",
-            accept: "application/json",
-            body: JSON.stringify({
-              anthropic_version: "bedrock-2023-05-31",
-              max_tokens: 300,
-              temperature: 0.05,
-              messages: [
-                {
-                  role: "user",
-                  content: [{ type: "text", text: prompt }],
-                },
-              ],
-            }),
-          })
-        );
-
-        const ragOutput = JSON.parse(new TextDecoder().decode(ragResp.body));
-        hints = ragOutput?.content?.[0]?.text || hints;
-        // } catch (ragErr) {
-        //   console.error("Bedrock RAG error:", ragErr);// Improved error handling below using pino-pretty
-        // }
-      } catch (ragErr) {
-        logger.error({
-          stage: "RAG",
-          message: "Bedrock RAG failed",
-          error: ragErr,
-        });
-      }
+      //       try {
+      //         const prompt = `..... } catch (ragErr) {........
+      //         });
+      //       }
+      hints = await runRAG(
+        // Decoupled RAG service, replacing the above commented code. Env. variables being passed for future flexibility.
+        normalized.question_text,
+        bedrockClient,
+        BEDROCK_RAG_MODEL_ID
+      );
 
       /* ================================
          6. Addis TTS
@@ -875,15 +1094,13 @@ ${normalized.question_text}
 
           const ttsData = await ttsResp.json();
           audioBase64 = ttsData.audio || null;
-          // } catch (ttsErr) {
-          //   console.error("Addis TTS error:", ttsErr);// Improved error handling below using pino-pretty
-          // }
         } catch (ttsErr) {
           logger.error({
             stage: "TTS",
-            message: "Addis TTS failed",
-            error: ttsErr,
+            message: ttsErr.message,
+            stack: ttsErr.stack,
           });
+          throw ttsErr;
         }
       }
       logger.info({
@@ -893,17 +1110,18 @@ ${normalized.question_text}
         sourceType: req.body.source_type || "text_input",
       });
       res.json({ text: hints, audio: audioBase64 });
-      // } catch (err) {
-      //   console.error("Pipeline error:", err);
-      //   res.status(500).json({ error: "Processing failed" });// Improved error handling below using pino-pretty
-      // }
     } catch (err) {
-      logger.error({
-        stage: "pipeline",
-        message: "Unexpected error",
-        error: err,
+      logger.error(
+        {
+          stage: "pipeline",
+          message: err.message,
+          stack: err.stack,
+        },
+        "Unexpected error"
+      );
+      res.status(500).json({
+        error: err?.message || "Processing failed",
       });
-      res.status(500).json({ error: "Processing failed" });
     }
   }
 );
@@ -911,9 +1129,10 @@ ${normalized.question_text}
 /* ================================
    Start server
 ================================ */
-// app.listen(3001, () =>
-//   console.log("✅ Server running on http://localhost:3001")
-// );
+
 app.listen(3001, () => {
   logger.info({ stage: "server", message: "Server running", port: 3001 }); //Using pino logger
 });
+//************************************************************************** */
+//************************************************************************** */
+// Version-EIGHT- Lambda deployment version of the above code.
