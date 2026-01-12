@@ -4,26 +4,34 @@ import pdfWorker from "pdfjs-dist/build/pdf.worker?url";
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorker;
 
+// Set your actual first page number in the book here
+const PDF_FIRST_VISIBLE_PAGE = 9;
+
 export default function PdfViewer({ onCapture }) {
   const [pdf, setPdf] = useState(null);
-  const [scale, setScale] = useState(1.4);
+  const [scale, setScale] = useState(1.5);
   const [numPages, setNumPages] = useState(0);
 
   const canvasRefs = useRef({});
-  const startRef = useRef(null);
+  const containerRef = useRef(null);
 
-  // Load PDF once
+  // Selection state
+  const [isDragging, setIsDragging] = useState(false);
+  const [startPos, setStartPos] = useState({ x: 0, y: 0 });
+  const [currentPos, setCurrentPos] = useState({ x: 0, y: 0 });
+  const selectedPageRef = useRef(null);
+
+  // Load PDF
   useEffect(() => {
-    async function load() {
+    async function loadPdf() {
       const loadedPdf = await pdfjsLib.getDocument("/grade5-math.pdf").promise;
-
       setPdf(loadedPdf);
       setNumPages(loadedPdf.numPages);
     }
-    load();
+    loadPdf();
   }, []);
 
-  // Render pages whenever scale changes
+  // Render pages
   useEffect(() => {
     if (!pdf) return;
 
@@ -36,8 +44,14 @@ export default function PdfViewer({ onCapture }) {
         if (!canvas) continue;
 
         const ctx = canvas.getContext("2d");
-        canvas.width = viewport.width;
-        canvas.height = viewport.height;
+
+        // High DPI support
+        const dpr = window.devicePixelRatio || 1;
+        canvas.width = viewport.width * dpr;
+        canvas.height = viewport.height * dpr;
+        canvas.style.width = `${viewport.width}px`;
+        canvas.style.height = `${viewport.height}px`;
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
         await page.render({ canvasContext: ctx, viewport }).promise;
       }
@@ -46,99 +60,110 @@ export default function PdfViewer({ onCapture }) {
     renderPages();
   }, [pdf, scale]);
 
-  function onMouseDown(e, page) {
+  // Mouse events
+  const handleMouseDown = (e, pageIndex) => {
     const rect = e.target.getBoundingClientRect();
-    startRef.current = {
-      x: e.clientX - rect.left,
-      y: e.clientY - rect.top,
-      canvas: e.target,
-      page,
-    };
-  }
+    setStartPos({ x: e.clientX - rect.left, y: e.clientY - rect.top });
+    setCurrentPos({ x: e.clientX - rect.left, y: e.clientY - rect.top });
+    selectedPageRef.current = pageIndex;
+    setIsDragging(true);
+  };
 
-  function onMouseUp(e) {
-    const start = startRef.current;
-    if (!start) return;
+  const handleMouseMove = (e) => {
+    if (!isDragging || !selectedPageRef.current) return;
+    const canvas = canvasRefs.current[selectedPageRef.current];
+    const rect = canvas.getBoundingClientRect();
+    setCurrentPos({ x: e.clientX - rect.left, y: e.clientY - rect.top });
+  };
 
-    const rect = start.canvas.getBoundingClientRect();
-    const endX = e.clientX - rect.left;
-    const endY = e.clientY - rect.top;
+  const handleMouseUp = () => {
+    if (!isDragging || !selectedPageRef.current) return;
 
-    const w = endX - start.x;
-    const h = endY - start.y;
+    const startX = Math.min(startPos.x, currentPos.x);
+    const startY = Math.min(startPos.y, currentPos.y);
+    const width = Math.abs(currentPos.x - startPos.x);
+    const height = Math.abs(currentPos.y - startPos.y);
 
-    if (Math.abs(w) < 5 || Math.abs(h) < 5) {
-      startRef.current = null;
+    if (width < 5 || height < 5) {
+      setIsDragging(false);
       return;
     }
 
+    const canvas = canvasRefs.current[selectedPageRef.current];
     const cropCanvas = document.createElement("canvas");
-    cropCanvas.width = Math.abs(w);
-    cropCanvas.height = Math.abs(h);
-
+    cropCanvas.width = width;
+    cropCanvas.height = height;
     const ctx = cropCanvas.getContext("2d");
-    ctx.drawImage(
-      start.canvas,
-      start.x,
-      start.y,
-      w,
-      h,
-      0,
-      0,
-      Math.abs(w),
-      Math.abs(h)
-    );
+    ctx.drawImage(canvas, startX, startY, width, height, 0, 0, width, height);
+
+    // Map actual PDF page to logical page (first visible = 1)
+    const logicalPageNumber =
+      selectedPageRef.current - (PDF_FIRST_VISIBLE_PAGE - 1);
 
     cropCanvas.toBlob((blob) => {
-      onCapture(blob, start.page);
+      if (onCapture) onCapture(blob, logicalPageNumber);
     });
 
-    startRef.current = null;
-  }
+    setIsDragging(false);
+  };
 
   return (
-    <div style={{ height: "100%", display: "flex", flexDirection: "column" }}>
-      {/* Zoom Controls */}
+    <div style={{ display: "flex", flexDirection: "column", height: "100%" }}>
+      {/* Zoom controls */}
       <div style={{ textAlign: "center", marginBottom: 8 }}>
-        <button onClick={() => setScale((s) => s - 0.2)}>➖</button>
+        <button onClick={() => setScale((s) => Math.max(s - 0.2, 0.2))}>
+          ➖
+        </button>
         <span style={{ margin: "0 10px" }}>{Math.round(scale * 100)}%</span>
         <button onClick={() => setScale((s) => s + 0.2)}>➕</button>
       </div>
 
-      {/* Scrollable PDF */}
+      {/* PDF container */}
       <div
+        ref={containerRef}
         style={{
           flex: 1,
           overflowY: "auto",
-          border: "1px solid #e5e7eb",
+          overflowX: "hidden", // ✅ FORCE remove bottom scrollbar
+          border: "1px solid #ccc",
           padding: 10,
         }}
+        onMouseMove={handleMouseMove}
+        onMouseUp={handleMouseUp}
       >
-        {Array.from({ length: numPages }, (_, i) => (
-          <div key={i} style={{ marginBottom: 20 }}>
-            <div
-              style={{
-                textAlign: "center",
-                fontSize: 12,
-                color: "#6b7280",
-                marginBottom: 4,
-              }}
-            >
-              Page {i + 1}
-            </div>
+        {Array.from({ length: numPages }, (_, i) => {
+          const pageIndex = i + 1; // actual PDF page number
+          return (
+            <div key={i} style={{ marginBottom: 20, position: "relative" }}>
+              <canvas
+                ref={(el) => (canvasRefs.current[pageIndex] = el)}
+                style={{
+                  display: "block",
+                  margin: "0 auto",
+                  cursor: "crosshair",
+                  maxWidth: "100%", // ✅ responsive canvas
+                  height: "auto",
+                }}
+                onMouseDown={(e) => handleMouseDown(e, pageIndex)}
+              />
 
-            <canvas
-              ref={(el) => (canvasRefs.current[i + 1] = el)}
-              style={{
-                display: "block",
-                margin: "0 auto",
-                cursor: "crosshair",
-              }}
-              onMouseDown={(e) => onMouseDown(e, i + 1)}
-              onMouseUp={onMouseUp}
-            />
-          </div>
-        ))}
+              {/* Selection box */}
+              {isDragging && selectedPageRef.current === pageIndex && (
+                <div
+                  style={{
+                    position: "absolute",
+                    border: "2px dashed red",
+                    left: Math.min(startPos.x, currentPos.x),
+                    top: Math.min(startPos.y, currentPos.y),
+                    width: Math.abs(currentPos.x - startPos.x),
+                    height: Math.abs(currentPos.y - startPos.y),
+                    pointerEvents: "none",
+                  }}
+                />
+              )}
+            </div>
+          );
+        })}
       </div>
     </div>
   );

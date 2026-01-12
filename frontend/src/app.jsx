@@ -1,12 +1,15 @@
-import { useRef } from "react";
+import React, { useRef } from "react";
 import Tutor from "./components/Tutor";
 import PdfViewer from "./components/PdfViewer";
 
 export default function App() {
   const tutorRef = useRef();
 
+  // Called when user selects part of the PDF
   function handlePdfCapture(blob, pageNumber) {
-    tutorRef.current?.receivePdfCapture(blob, pageNumber);
+    if (tutorRef.current) {
+      tutorRef.current.receivePdfCapture(blob, pageNumber);
+    }
   }
 
   return (
