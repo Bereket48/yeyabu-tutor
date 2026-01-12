@@ -933,12 +933,21 @@ import { runOCR } from "./services/ocrService.js";
 import { runRAG } from "./services/ragService.js";
 
 const logger = pino({
+  // Using Pino for structured logging
   level: "info",
   transport: {
     target: "pino-pretty",
     options: { colorize: true },
   },
 });
+function logStage(stage, details = {}) {
+  // Helper function for consistent logging
+  logger.info({
+    stage,
+    ...details,
+    ts: new Date().toISOString(),
+  });
+}
 
 const app = express();
 app.use(cors());
@@ -947,6 +956,7 @@ app.use(express.json());
    Basic Rate Limiting Middleware
 ================================ */
 const limiter = rateLimit({
+  //IP-based rate limiting to prevent abuse such as DoS attacks or excessive usage from a single source.
   windowMs: 60 * 1000, // 1 minute
   max: 2, // max 2 requests per IP per minute
   standardHeaders: true, // return rate limit info in headers
@@ -1000,10 +1010,15 @@ app.post(
   upload.single("input_file"), // parse incoming file
   async (req, res) => {
     try {
+      logStage("REQUEST_START", {
+        // 🔹Log: Request start
+        ip: req.ip,
+      });
+
       const { text_input, confirm_session, confirm_question, page_number } =
         req.body;
 
-      let ocrText = ""; // Placeholder for OCR text
+      let ocrText = "";
 
       /* ================================
          1. Text input
@@ -1011,22 +1026,31 @@ app.post(
       if (text_input) {
         ocrText = text_input;
       } else if (req.file) {
+        logStage("OCR_START", {
+          // 🔹 Log: OCR start (only when file is used)
+          file_size: req.file.size,
+        });
         /* ================================
          2. File input → OCR via vision LLM
       ================================ */
-        // try {
-        //   .................} catch (ocrErr) {
-        //   ......});
-        //   return res.status(500).json({ error: "OCR failed" });
-        // }
         ocrText = await runOCR(
           req.file?.buffer || text_input,
           bedrockClient,
           BEDROCK_OCR_MODEL_ID
-        ); // Decoupled OCR service, replacing the above commented code. Env. variables being passed for future flexibility.
+        );
+        logStage("OCR_SUCCESS", {
+          // 🔹 Log: OCR success
+          char_count: ocrText.length,
+        });
       } else {
         return res.status(400).json({ error: "No input provided" });
       }
+      logStage("INPUT_CLASSIFIED", {
+        // 🔹 Log: Input classification
+        type: text_input ? "text" : req.file ? "file" : "unknown",
+        source_type: req.body.source_type || "text_input",
+        page_number: page_number || null,
+      });
 
       /* ================================
          3. Normalize OCR text
@@ -1042,6 +1066,11 @@ app.post(
         confirm_question === true || confirm_question === "true";
 
       if (sessionConfirmOn || questionConfirmOn) {
+        logStage("OCR_CONFIRMATION_REQUIRED", {
+          // 🔹 Log: OCR confirmation required
+          scope: sessionConfirmOn ? "session" : "question",
+        });
+
         return res.json({
           status: "ocr_confirmation_required",
           scope: sessionConfirmOn ? "session" : "question",
@@ -1053,22 +1082,31 @@ app.post(
           message: "የተለቀቀውን ጽሑፍ ያረጋግጡ ወይም ያስተካክሉ",
         });
       }
+      logStage("QUESTION_FINALIZED", {
+        // 🔹 Log: Question finalized for RAG
+        length: normalized.question_text.length,
+        confirmed: sessionConfirmOn || questionConfirmOn ? true : false,
+      });
+      logStage("RAG_START", {
+        // 🔹 Log: RAG start
+        model: BEDROCK_RAG_MODEL_ID,
+      });
 
       /* ================================
          5. Send normalized text to KB-aware RAG
       ================================ */
       let hints = "ምንም መረጃ አልተገኘም";
 
-      //       try {
-      //         const prompt = `..... } catch (ragErr) {........
-      //         });
-      //       }
       hints = await runRAG(
         // Decoupled RAG service, replacing the above commented code. Env. variables being passed for future flexibility.
         normalized.question_text,
         bedrockClient,
         BEDROCK_RAG_MODEL_ID
       );
+      logStage("RAG_SUCCESS", {
+        // 🔹 Log: RAG success
+        hint_length: hints.length,
+      });
 
       /* ================================
          6. Addis TTS
@@ -1109,16 +1147,19 @@ app.post(
         pageNumber: page_number || null,
         sourceType: req.body.source_type || "text_input",
       });
+
+      logStage("PIPELINE_SUCCESS", {
+        // 🔹 Log: Pipeline success
+        page_number: page_number || null,
+      });
+
       res.json({ text: hints, audio: audioBase64 });
     } catch (err) {
-      logger.error(
-        {
-          stage: "pipeline",
-          message: err.message,
-          stack: err.stack,
-        },
-        "Unexpected error"
-      );
+      logStage("PIPELINE_ERROR", {
+        message: err.message,
+        stack: err.stack,
+      });
+
       res.status(500).json({
         error: err?.message || "Processing failed",
       });
@@ -1133,6 +1174,4 @@ app.post(
 app.listen(3001, () => {
   logger.info({ stage: "server", message: "Server running", port: 3001 }); //Using pino logger
 });
-//************************************************************************** */
-//************************************************************************** */
-// Version-EIGHT- Lambda deployment version of the above code.
+// *****************Version-EIGHT- Lambda deployment version of the above code.************************ */
