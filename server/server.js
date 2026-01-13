@@ -924,7 +924,7 @@ import express from "express";
 import cors from "cors";
 import multer from "multer";
 import dotenv from "dotenv";
-import fetch from "node-fetch";
+import fetch from "node-fetch";//will not be used in lambda serverless-express implementation.
 import rateLimit from "express-rate-limit";
 import pino from "pino";
 dotenv.config();
@@ -958,7 +958,7 @@ app.use(express.json());
 const limiter = rateLimit({
   //IP-based rate limiting to prevent abuse such as DoS attacks or excessive usage from a single source.
   windowMs: 60 * 1000, // 1 minute
-  max: 2, // max 2 requests per IP per minute
+  max: 3, // max 2 requests per IP per minute
   standardHeaders: true, // return rate limit info in headers
   legacyHeaders: false,
   message: "⚠️ Too many requests, please try again later.",
@@ -1174,4 +1174,3 @@ app.post(
 app.listen(3001, () => {
   logger.info({ stage: "server", message: "Server running", port: 3001 }); //Using pino logger
 });
-// *****************Version-EIGHT- Lambda deployment version of the above code.************************ */
