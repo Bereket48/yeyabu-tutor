@@ -1,0 +1,9 @@
+{
+  "dependencies": {
+    "@vendia/serverless-express": "^4.12.6"
+  },
+  "devDependencies": {
+    "serverless": "^4.30.0",
+    "serverless-offline": "^14.4.0"
+  }
+}
