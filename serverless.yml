@@ -1,0 +1,30 @@
+service: math-assistant
+
+provider:
+  name: aws
+  runtime: nodejs20.x # you can upgrade to nodejs20.x if you want
+  timeout: 30 # to test locally with serverless-offline
+  region: eu-north-1
+  environment:
+    ADDIS_API_KEY: ${env:ADDIS_API_KEY, ""}
+    BEDROCK_OCR_MODEL_ID: ${env:BEDROCK_OCR_MODEL_ID, ""}
+    BEDROCK_RAG_MODEL_ID: ${env:BEDROCK_RAG_MODEL_ID, ""}
+package:
+  patterns:
+    - "!client_experimental/**"
+    - "!frontend/**"
+    - "server/**"
+    - "lambda.js"
+    - "app.js"
+    - "package.json"
+
+functions:
+  api:
+    handler: server/lambda.handler # <-- updated path to lambda.js inside server/
+    events:
+      - httpApi:
+          path: /api/process-question # specific path instead of wildcard '*'
+          method: post
+
+plugins:
+  - serverless-offline # this plugin can be used for local development and testing

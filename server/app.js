@@ -18,7 +18,7 @@ const BEDROCK_OCR_MODEL_ID = process.env.BEDROCK_OCR_MODEL_ID;
 const BEDROCK_RAG_MODEL_ID = process.env.BEDROCK_RAG_MODEL_ID;
 const logger = pino({
   level: "info",
-  transport: { target: "pino-pretty", options: { colorize: true } },
+  // transport: { target: "pino-pretty", options: { colorize: true } },//crashes the Lambda initialization on AWS unless conditionalized as "transport: process.env.NODE_ENV === "development"?..."
 });
 function logStage(stage, details = {}) {
   // Helper function for consistent logging
@@ -29,6 +29,7 @@ function logStage(stage, details = {}) {
   });
 }
 const app = express();
+app.set("trust proxy", 1); // trust the first proxy (API Gateway). This will silence the X-Forwarded-For warning and allow express-rate-limit to work properly behind API Gateway.
 app.use(cors());
 app.use(express.json());
 /* ================================
@@ -36,7 +37,7 @@ app.use(express.json());
 ================================ */
 const limiter = rateLimit({
   windowMs: 60 * 1000,
-  max: 3,
+  max: 5,
   standardHeaders: true,
   legacyHeaders: false,
   message: "⚠️ Too many requests, please try again later.",
@@ -79,8 +80,14 @@ app.post(
         ip: req.ip,
       });
 
-      const { text_input, confirm_session, confirm_question, page_number } =
-        req.body;
+      const {
+        text_input,
+        confirm_session,
+        confirm_question,
+        page_number,
+        name,
+        gender,
+      } = req.body;
 
       let ocrText = "";
 
@@ -165,7 +172,9 @@ app.post(
         // Decoupled RAG service, replacing the above commented code. Env. variables being passed for future flexibility.
         normalized.question_text,
         bedrockClient,
-        BEDROCK_RAG_MODEL_ID
+        BEDROCK_RAG_MODEL_ID,
+        name,
+        gender
       );
       logStage("RAG_SUCCESS", {
         // 🔹 Log: RAG success
