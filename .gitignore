@@ -32,4 +32,3 @@ build
 *.sw?
 # Ignore Vite cache
 client_experimental/client/.vite/
-.env
