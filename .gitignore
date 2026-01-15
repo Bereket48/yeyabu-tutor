@@ -30,3 +30,5 @@ build
 *.njsproj
 *.sln
 *.sw?
+# Ignore Vite cache
+client_experimental/client/.vite/

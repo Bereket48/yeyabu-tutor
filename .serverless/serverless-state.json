@@ -1,0 +1,357 @@
+{
+  "service": {
+    "service": "math-assistant",
+    "serviceObject": {
+      "name": "math-assistant"
+    },
+    "provider": {
+      "name": "aws",
+      "runtime": "nodejs20.x",
+      "timeout": 40,
+      "region": "eu-north-1",
+      "environment": {
+        "ADDIS_API_KEY": "sk_32133c4d-d57f-4147-9837-7326fd983650_f5906ed8b693ecb393ac84d05ded82f76842b83a9ba200d97e4a72fdd026dcfd",
+        "BEDROCK_OCR_MODEL_ID": "arn:aws:bedrock:eu-north-1:345254330226:inference-profile/eu.anthropic.claude-3-7-sonnet-20250219-v1:0",
+        "BEDROCK_RAG_MODEL_ID": "arn:aws:bedrock:eu-north-1:345254330226:inference-profile/eu.anthropic.claude-3-7-sonnet-20250219-v1:0"
+      },
+      "stage": "dev",
+      "versionFunctions": true,
+      "compiledCloudFormationTemplate": {
+        "AWSTemplateFormatVersion": "2010-09-09",
+        "Description": "The AWS CloudFormation template for this Serverless application",
+        "Resources": {
+          "ApiLogGroup": {
+            "Type": "AWS::Logs::LogGroup",
+            "Properties": {
+              "LogGroupName": "/aws/lambda/math-assistant-dev-api"
+            }
+          },
+          "IamRoleLambdaExecution": {
+            "Type": "AWS::IAM::Role",
+            "Properties": {
+              "AssumeRolePolicyDocument": {
+                "Version": "2012-10-17",
+                "Statement": [
+                  {
+                    "Effect": "Allow",
+                    "Principal": {
+                      "Service": [
+                        "lambda.amazonaws.com"
+                      ]
+                    },
+                    "Action": [
+                      "sts:AssumeRole"
+                    ]
+                  }
+                ]
+              },
+              "Policies": [
+                {
+                  "PolicyName": {
+                    "Fn::Join": [
+                      "-",
+                      [
+                        "math-assistant",
+                        "dev",
+                        "lambda"
+                      ]
+                    ]
+                  },
+                  "PolicyDocument": {
+                    "Version": "2012-10-17",
+                    "Statement": [
+                      {
+                        "Effect": "Allow",
+                        "Action": [
+                          "logs:CreateLogStream",
+                          "logs:CreateLogGroup",
+                          "logs:TagResource"
+                        ],
+                        "Resource": [
+                          {
+                            "Fn::Sub": "arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/lambda/math-assistant-dev*:*"
+                          }
+                        ]
+                      },
+                      {
+                        "Effect": "Allow",
+                        "Action": [
+                          "logs:PutLogEvents"
+                        ],
+                        "Resource": [
+                          {
+                            "Fn::Sub": "arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/lambda/math-assistant-dev*:*:*"
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                }
+              ],
+              "Path": "/",
+              "RoleName": {
+                "Fn::Join": [
+                  "-",
+                  [
+                    "math-assistant",
+                    "dev",
+                    {
+                      "Ref": "AWS::Region"
+                    },
+                    "lambdaRole"
+                  ]
+                ]
+              }
+            }
+          },
+          "ApiLambdaFunction": {
+            "Type": "AWS::Lambda::Function",
+            "Properties": {
+              "Code": {
+                "S3Bucket": "serverless-framework-deployments-eu-north-1-ed37f412-e4e8",
+                "S3Key": "serverless/math-assistant/dev/1768479723505-2026-01-15T12:22:03.505Z/math-assistant.zip"
+              },
+              "Handler": "server/lambda.handler",
+              "Runtime": "nodejs20.x",
+              "FunctionName": "math-assistant-dev-api",
+              "MemorySize": 1024,
+              "Timeout": 40,
+              "Environment": {
+                "Variables": {
+                  "ADDIS_API_KEY": "sk_32133c4d-d57f-4147-9837-7326fd983650_f5906ed8b693ecb393ac84d05ded82f76842b83a9ba200d97e4a72fdd026dcfd",
+                  "BEDROCK_OCR_MODEL_ID": "arn:aws:bedrock:eu-north-1:345254330226:inference-profile/eu.anthropic.claude-3-7-sonnet-20250219-v1:0",
+                  "BEDROCK_RAG_MODEL_ID": "arn:aws:bedrock:eu-north-1:345254330226:inference-profile/eu.anthropic.claude-3-7-sonnet-20250219-v1:0"
+                }
+              },
+              "Role": {
+                "Fn::GetAtt": [
+                  "IamRoleLambdaExecution",
+                  "Arn"
+                ]
+              }
+            },
+            "DependsOn": [
+              "ApiLogGroup"
+            ]
+          },
+          "ApiLambdaVersioncohmtNNyh4h6hpcqgpu21JQxiuXc0mLH5NlNvu83tk": {
+            "Type": "AWS::Lambda::Version",
+            "DeletionPolicy": "Retain",
+            "Properties": {
+              "FunctionName": {
+                "Ref": "ApiLambdaFunction"
+              },
+              "CodeSha256": "6RFrZyokTCV17CfJMF/op1AIOFuYBb10VopxFcRsSj8="
+            }
+          },
+          "HttpApi": {
+            "Type": "AWS::ApiGatewayV2::Api",
+            "Properties": {
+              "Name": "dev-math-assistant",
+              "ProtocolType": "HTTP"
+            }
+          },
+          "HttpApiStage": {
+            "Type": "AWS::ApiGatewayV2::Stage",
+            "Properties": {
+              "ApiId": {
+                "Ref": "HttpApi"
+              },
+              "StageName": "$default",
+              "AutoDeploy": true,
+              "DefaultRouteSettings": {
+                "DetailedMetricsEnabled": false
+              }
+            }
+          },
+          "ApiLambdaPermissionHttpApi": {
+            "Type": "AWS::Lambda::Permission",
+            "Properties": {
+              "FunctionName": {
+                "Fn::GetAtt": [
+                  "ApiLambdaFunction",
+                  "Arn"
+                ]
+              },
+              "Action": "lambda:InvokeFunction",
+              "Principal": "apigateway.amazonaws.com",
+              "SourceArn": {
+                "Fn::Join": [
+                  "",
+                  [
+                    "arn:",
+                    {
+                      "Ref": "AWS::Partition"
+                    },
+                    ":execute-api:",
+                    {
+                      "Ref": "AWS::Region"
+                    },
+                    ":",
+                    {
+                      "Ref": "AWS::AccountId"
+                    },
+                    ":",
+                    {
+                      "Ref": "HttpApi"
+                    },
+                    "/*"
+                  ]
+                ]
+              }
+            }
+          },
+          "HttpApiIntegrationApi": {
+            "Type": "AWS::ApiGatewayV2::Integration",
+            "Properties": {
+              "ApiId": {
+                "Ref": "HttpApi"
+              },
+              "IntegrationType": "AWS_PROXY",
+              "IntegrationUri": {
+                "$ref": "$[\"service\"][\"provider\"][\"compiledCloudFormationTemplate\"][\"Resources\"][\"ApiLambdaPermissionHttpApi\"][\"Properties\"][\"FunctionName\"]"
+              },
+              "PayloadFormatVersion": "2.0",
+              "TimeoutInMillis": 30000
+            }
+          },
+          "HttpApiRoutePostApiProcessDashquestion": {
+            "Type": "AWS::ApiGatewayV2::Route",
+            "Properties": {
+              "ApiId": {
+                "Ref": "HttpApi"
+              },
+              "RouteKey": "POST /api/process-question",
+              "Target": {
+                "Fn::Join": [
+                  "/",
+                  [
+                    "integrations",
+                    {
+                      "Ref": "HttpApiIntegrationApi"
+                    }
+                  ]
+                ]
+              }
+            },
+            "DependsOn": "HttpApiIntegrationApi"
+          }
+        },
+        "Outputs": {
+          "ServerlessDeploymentBucketName": {
+            "Value": "serverless-framework-deployments-eu-north-1-ed37f412-e4e8",
+            "Export": {
+              "Name": "sls-math-assistant-dev-ServerlessDeploymentBucketName"
+            }
+          },
+          "ApiLambdaFunctionQualifiedArn": {
+            "Description": "Current Lambda function version",
+            "Value": {
+              "Ref": "ApiLambdaVersioncohmtNNyh4h6hpcqgpu21JQxiuXc0mLH5NlNvu83tk"
+            },
+            "Export": {
+              "Name": "sls-math-assistant-dev-ApiLambdaFunctionQualifiedArn"
+            }
+          },
+          "HttpApiId": {
+            "Description": "Id of the HTTP API",
+            "Value": {
+              "Ref": "HttpApi"
+            },
+            "Export": {
+              "Name": "sls-math-assistant-dev-HttpApiId"
+            }
+          },
+          "HttpApiUrl": {
+            "Description": "URL of the HTTP API",
+            "Value": {
+              "Fn::Join": [
+                "",
+                [
+                  "https://",
+                  {
+                    "Ref": "HttpApi"
+                  },
+                  ".execute-api.",
+                  {
+                    "Ref": "AWS::Region"
+                  },
+                  ".",
+                  {
+                    "Ref": "AWS::URLSuffix"
+                  }
+                ]
+              ]
+            },
+            "Export": {
+              "Name": "sls-math-assistant-dev-HttpApiUrl"
+            }
+          }
+        }
+      },
+      "vpc": {}
+    },
+    "plugins": [
+      "serverless-offline"
+    ],
+    "pluginsData": {},
+    "functions": {
+      "api": {
+        "handler": "server/lambda.handler",
+        "events": [
+          {
+            "httpApi": {
+              "path": "/api/process-question",
+              "method": "post"
+            },
+            "resolvedMethod": "POST",
+            "resolvedPath": "/api/process-question"
+          }
+        ],
+        "name": "math-assistant-dev-api",
+        "package": {},
+        "memory": 1024,
+        "timeout": 40,
+        "runtime": "nodejs20.x",
+        "vpc": {},
+        "versionLogicalId": "ApiLambdaVersioncohmtNNyh4h6hpcqgpu21JQxiuXc0mLH5NlNvu83tk"
+      }
+    },
+    "configValidationMode": "warn",
+    "serviceFilename": "serverless",
+    "initialServerlessConfig": {
+      "service": "math-assistant",
+      "provider": {
+        "$ref": "$[\"service\"][\"provider\"]"
+      },
+      "package": {
+        "patterns": [
+          "!client_experimental/**",
+          "!frontend/**",
+          "server/**",
+          "lambda.js",
+          "app.js",
+          "package.json"
+        ],
+        "artifactsS3KeyDirname": "serverless/math-assistant/dev/code-artifacts",
+        "deploymentBucket": "serverless-framework-deployments-eu-north-1-ed37f412-e4e8",
+        "artifact": "C:\\Users\\Eyerusalem\\Desktop\\AWS\\Project phase\\MathAssist\\.serverless\\math-assistant.zip",
+        "artifactDirectoryName": "serverless/math-assistant/dev/1768479723505-2026-01-15T12:22:03.505Z"
+      },
+      "functions": {
+        "$ref": "$[\"service\"][\"functions\"]"
+      },
+      "plugins": {
+        "$ref": "$[\"service\"][\"plugins\"]"
+      }
+    },
+    "appId": null,
+    "orgId": null,
+    "layers": {},
+    "artifact": "C:\\Users\\Eyerusalem\\Desktop\\AWS\\Project phase\\MathAssist\\.serverless\\math-assistant.zip"
+  },
+  "package": {
+    "artifactDirectoryName": "serverless/math-assistant/dev/1768479723505-2026-01-15T12:22:03.505Z",
+    "artifact": "math-assistant.zip"
+  }
+}

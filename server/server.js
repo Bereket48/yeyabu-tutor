@@ -919,7 +919,7 @@
 // });
 //************************************************************************** */
 //************************************************************************** */
-// Version-SEVEN- - The above code but DECOUPLED OCR and RAG services into separate modules for better maintainability and testability.
+// // Version-SEVEN- - The above code but DECOUPLED OCR and RAG services into separate modules for better maintainability and testability.
 // import express from "express";
 // import cors from "cors";
 // import multer from "multer";
@@ -958,7 +958,7 @@
 // const limiter = rateLimit({
 //   //IP-based rate limiting to prevent abuse such as DoS attacks or excessive usage from a single source.
 //   windowMs: 60 * 1000, // 1 minute
-//   max: 3, // max 2 requests per IP per minute
+//   max: 5, // max 2 requests per IP per minute
 //   standardHeaders: true, // return rate limit info in headers
 //   legacyHeaders: false,
 //   message: "⚠️ Too many requests, please try again later.",
@@ -1175,94 +1175,357 @@
 //   logger.info({ stage: "server", message: "Server running", port: 3001 }); //Using pino logger
 // });
 
-//***************************************************Mocked API Endpoints version***************************** */
-//***************************************************Mocked API Endpoints version***************************** */
+//*******************************Mocked API Endpoints version for UI teams to test with ***************************** */
+//*******************************Mocked API Endpoints version for UI teams to test with ***************************** */
+// import express from "express";
+// import cors from "cors";
+// import multer from "multer";
+// import pino from "pino";
+
+// const logger = pino({
+//   transport: { target: "pino-pretty", options: { colorize: true } },
+// });
+// function logStage(stage, details = {}) {
+//   logger.info({ stage, ...details, ts: new Date().toISOString() });
+// }
+
+// const app = express();
+// app.use(cors());
+// app.use(express.json());
+
+// const upload = multer({ storage: multer.memoryStorage() });
+
+// app.post(
+//   "/api/process-question",
+//   upload.single("input_file"),
+//   async (req, res) => {
+//     try {
+//       const { text_input, confirm_session, confirm_question, page_number } =
+//         req.body;
+//       logStage("REQUEST_START", { ip: req.ip });
+
+//       // --------------------
+//       // Generate long mock OCR text
+//       // --------------------
+//       let ocrText = text_input;
+
+//       if (!ocrText && req.file) {
+//         // Concatenate multiple Amharic sentences for longer mock OCR
+//         ocrText = [
+//           "ይህ ነገር በቀላሉ እንዴት እንደሚታይ ለማሳየት የተፈጥሮ ጽሑፍ ነው፡፡",
+//           "ተጨማሪ ጽሑፍ ለምሳሌ በማባዛትና በማካፈል ቁጥሮች ላይ እንዴት መስራት እንደሚቻል ይገልጻል፡፡",
+//           "ይህ ጽሑፍ ለፍላጎት በቀላሉ እንደሚታይ ይረዳል፡፡",
+//           "በተጨማሪም የምሳሌ ጥያቄዎችን እንዴት መፍታት እንደሚቻል ይወስናል፡፡",
+//           "ለምሳሌ 5 + 3 ይሆናል፡፡ 5 - 3 ደግሞ ይሆናል፡፡",
+//         ].join(" ");
+//       }
+
+//       if (!ocrText) return res.status(400).json({ error: "No input provided" });
+
+//       // --------------------
+//       // OCR confirmation
+//       // --------------------
+//       const sessionConfirmOn =
+//         confirm_session === "true" || confirm_session === true;
+//       const questionConfirmOn =
+//         confirm_question === "true" || confirm_question === true;
+
+//       if (sessionConfirmOn || questionConfirmOn) {
+//         return res.json({
+//           status: "ocr_confirmation_required",
+//           scope: sessionConfirmOn ? "session" : "question",
+//           ocr_text: ocrText,
+//           metadata: {
+//             page_number: page_number || null,
+//             source: req.file ? "pdf/image" : "text_input",
+//           },
+//           message: "Please confirm or edit the OCR text",
+//         });
+//       }
+
+//       // --------------------
+//       // Mock RAG response
+//       // --------------------
+//       const hints = `📝 Mock hint: "${ocrText}"`;
+
+//       // --------------------
+//       // Mock TTS response
+//       // --------------------
+//       const audioBase64 =
+//         "UklGRiQAAABXQVZFZm10IBAAAAABAAEAESsAACJWAAACABAAZGF0YQAAAAA=";
+
+//       logStage("PIPELINE_SUCCESS", { page_number: page_number || null });
+//       res.json({ text: hints, audio: audioBase64 });
+//     } catch (err) {
+//       logStage("PIPELINE_ERROR", { message: err.message, stack: err.stack });
+//       res.status(500).json({ error: err?.message || "Processing failed" });
+//     }
+//   }
+// );
+
+// app.listen(3001, () => {
+//   logger.info({ stage: "server", message: "This is a mock server running on port 3001" });
+// });
+// Version-Eight- - Version 7 with name and gender used in RAG responses
 import express from "express";
 import cors from "cors";
 import multer from "multer";
+import dotenv from "dotenv";
+import fetch from "node-fetch"; 
+import rateLimit from "express-rate-limit";
 import pino from "pino";
+dotenv.config();
+import { BedrockRuntimeClient } from "@aws-sdk/client-bedrock-runtime";
+import { runOCR } from "./services/ocrService.js";
+import { runRAG } from "./services/ragService.js";
 
 const logger = pino({
-  transport: { target: "pino-pretty", options: { colorize: true } },
+  // Using Pino for structured logging
+  level: "info",
+  transport: {
+    target: "pino-pretty",
+    options: { colorize: true },
+  },
 });
 function logStage(stage, details = {}) {
-  logger.info({ stage, ...details, ts: new Date().toISOString() });
+  // Helper function for consistent logging
+  logger.info({
+    stage,
+    ...details,
+    ts: new Date().toISOString(),
+  });
 }
 
 const app = express();
 app.use(cors());
 app.use(express.json());
+/* ================================
+   Basic Rate Limiting Middleware
+================================ */
+const limiter = rateLimit({
+  //IP-based rate limiting to prevent abuse such as DoS attacks or excessive usage from a single source.
+  windowMs: 60 * 1000, // 1 minute
+  max: 5, // max 2 requests per IP per minute
+  standardHeaders: true, // return rate limit info in headers
+  legacyHeaders: false,
+  message: "⚠️ Too many requests, please try again later.",
+});
 
-const upload = multer({ storage: multer.memoryStorage() });
+app.use("/api/process-question", limiter); // Apply rate limiting middleware to the specific endpoint
+/* ================================
+   ENVIRONMENT VARIABLES
+================================ */
+const ADDIS_API_KEY = process.env.ADDIS_API_KEY;
+if (!ADDIS_API_KEY) console.warn("⚠️ Missing Addis API key");
+const BEDROCK_OCR_MODEL_ID = process.env.BEDROCK_OCR_MODEL_ID;
+const BEDROCK_RAG_MODEL_ID = process.env.BEDROCK_RAG_MODEL_ID;
+/* ================================
+   Multer for file uploads with limits
+================================ */
+const upload = multer({
+  storage: multer.memoryStorage(),
+  limits: {
+    fileSize: 5 * 1024 * 1024, // 5 MB safety limit
+  },
+});
 
+/* ================================
+   Normalize OCR text for RAG ingestion
+================================ */
+function normalizeForRAG(ocrText) {
+  const normalized = ocrText
+    .replace(/\r\n/g, "\n")
+    .replace(/[ ]{2,}/g, " ")
+    .trim();
+
+  return {
+    question_text: normalized,
+    metadata: {
+      source: "ocr_pipeline",
+      timestamp: new Date().toISOString(),
+    },
+  };
+}
+const bedrockClient = new BedrockRuntimeClient({
+  region: process.env.AWS_REGION || "us-east-1",
+});
+/* ================================
+   Core endpoint
+================================ */
 app.post(
   "/api/process-question",
-  upload.single("input_file"),
+  upload.single("input_file"), // parse incoming file
   async (req, res) => {
     try {
-      const { text_input, confirm_session, confirm_question, page_number } =
-        req.body;
-      logStage("REQUEST_START", { ip: req.ip });
+      logStage("REQUEST_START", {
+        // 🔹Log: Request start
+        ip: req.ip,
+      });
 
-      // --------------------
-      // Generate long mock OCR text
-      // --------------------
-      let ocrText = text_input;
+      const {
+        text_input,
+        confirm_session,
+        confirm_question,
+        page_number,
+        name,
+        gender,
+      } = req.body;
 
-      if (!ocrText && req.file) {
-        // Concatenate multiple Amharic sentences for longer mock OCR
-        ocrText = [
-          "ይህ ነገር በቀላሉ እንዴት እንደሚታይ ለማሳየት የተፈጥሮ ጽሑፍ ነው፡፡",
-          "ተጨማሪ ጽሑፍ ለምሳሌ በማባዛትና በማካፈል ቁጥሮች ላይ እንዴት መስራት እንደሚቻል ይገልጻል፡፡",
-          "ይህ ጽሑፍ ለፍላጎት በቀላሉ እንደሚታይ ይረዳል፡፡",
-          "በተጨማሪም የምሳሌ ጥያቄዎችን እንዴት መፍታት እንደሚቻል ይወስናል፡፡",
-          "ለምሳሌ 5 + 3 ይሆናል፡፡ 5 - 3 ደግሞ ይሆናል፡፡",
-        ].join(" ");
+      let ocrText = "";
+
+      /* ================================
+         1. Text input
+      ================================ */
+      if (text_input) {
+        ocrText = text_input;
+      } else if (req.file) {
+        logStage("OCR_START", {
+          // 🔹 Log: OCR start (only when file is used)
+          file_size: req.file.size,
+        });
+        /* ================================
+         2. File input → OCR via vision LLM
+      ================================ */
+        ocrText = await runOCR(
+          req.file?.buffer || text_input,
+          bedrockClient,
+          BEDROCK_OCR_MODEL_ID
+        );
+        logStage("OCR_SUCCESS", {
+          // 🔹 Log: OCR success
+          char_count: ocrText.length,
+        });
+      } else {
+        return res.status(400).json({ error: "No input provided" });
       }
+      logStage("INPUT_CLASSIFIED", {
+        // 🔹 Log: Input classification
+        type: text_input ? "text" : req.file ? "file" : "unknown",
+        source_type: req.body.source_type || "text_input",
+        page_number: page_number || null,
+      });
 
-      if (!ocrText) return res.status(400).json({ error: "No input provided" });
+      /* ================================
+         3. Normalize OCR text
+      ================================ */
+      const normalized = normalizeForRAG(ocrText);
 
-      // --------------------
-      // OCR confirmation
-      // --------------------
+      /* ================================
+         4. Check confirmation toggles
+      ================================ */
       const sessionConfirmOn =
-        confirm_session === "true" || confirm_session === true;
+        confirm_session === true || confirm_session === "true";
       const questionConfirmOn =
-        confirm_question === "true" || confirm_question === true;
+        confirm_question === true || confirm_question === "true";
 
       if (sessionConfirmOn || questionConfirmOn) {
+        logStage("OCR_CONFIRMATION_REQUIRED", {
+          // 🔹 Log: OCR confirmation required
+          scope: sessionConfirmOn ? "session" : "question",
+        });
+
         return res.json({
           status: "ocr_confirmation_required",
           scope: sessionConfirmOn ? "session" : "question",
-          ocr_text: ocrText,
+          ocr_text: normalized.question_text,
           metadata: {
             page_number: page_number || null,
-            source: req.file ? "pdf/image" : "text_input",
+            source: "ocr",
           },
-          message: "Please confirm or edit the OCR text",
+          message: "የተለቀቀውን ጽሑፍ ያረጋግጡ ወይም ያስተካክሉ",
         });
       }
+      logStage("QUESTION_FINALIZED", {
+        // 🔹 Log: Question finalized for RAG
+        length: normalized.question_text.length,
+        confirmed: sessionConfirmOn || questionConfirmOn ? true : false,
+      });
+      logStage("RAG_START", {
+        // 🔹 Log: RAG start
+        model: BEDROCK_RAG_MODEL_ID,
+      });
 
-      // --------------------
-      // Mock RAG response
-      // --------------------
-      const hints = `📝 Mock hint: "${ocrText}"`;
+      /* ================================
+         5. Send normalized text to KB-aware RAG
+      ================================ */
+      let hints = "ምንም መረጃ አልተገኘም";
 
-      // --------------------
-      // Mock TTS response
-      // --------------------
-      const audioBase64 =
-        "UklGRiQAAABXQVZFZm10IBAAAAABAAEAESsAACJWAAACABAAZGF0YQAAAAA=";
+      hints = await runRAG(
+        // Decoupled RAG service, replacing the above commented code. Env. variables being passed for future flexibility.
+        normalized.question_text,
+        bedrockClient,
+        BEDROCK_RAG_MODEL_ID,
+        name,
+        gender
+      );
+      logStage("RAG_SUCCESS", {
+        // 🔹 Log: RAG success
+        hint_length: hints.length,
+      });
 
-      logStage("PIPELINE_SUCCESS", { page_number: page_number || null });
+      /* ================================
+         6. Addis TTS
+      ================================ */
+      let audioBase64 = null;
+      if (ADDIS_API_KEY && hints) {
+        try {
+          const ttsResp = await fetch(
+            "https://api.addisassistant.com/api/v1/audio",
+            {
+              method: "POST",
+              headers: {
+                "X-API-Key": ADDIS_API_KEY,
+                "Content-Type": "application/json",
+              },
+              body: JSON.stringify({
+                text: hints,
+                language: "am",
+                stream: false,
+              }),
+            }
+          );
+
+          const ttsData = await ttsResp.json();
+          audioBase64 = ttsData.audio || null;
+        } catch (ttsErr) {
+          logger.error({
+            stage: "TTS",
+            message: ttsErr.message,
+            stack: ttsErr.stack,
+          });
+          throw ttsErr;
+        }
+      }
+      logger.info({
+        stage: "pipeline",
+        status: "success",
+        pageNumber: page_number || null,
+        sourceType: req.body.source_type || "text_input",
+      });
+
+      logStage("PIPELINE_SUCCESS", {
+        // 🔹 Log: Pipeline success
+        page_number: page_number || null,
+      });
+
       res.json({ text: hints, audio: audioBase64 });
     } catch (err) {
-      logStage("PIPELINE_ERROR", { message: err.message, stack: err.stack });
-      res.status(500).json({ error: err?.message || "Processing failed" });
+      logStage("PIPELINE_ERROR", {
+        message: err.message,
+        stack: err.stack,
+      });
+
+      res.status(500).json({
+        error: err?.message || "Processing failed",
+      });
     }
   }
 );
 
+/* ================================
+   Start server
+================================ */
+
 app.listen(3001, () => {
-  logger.info({ stage: "server", message: "This is a mock server running on port 3001" });
+  logger.info({ stage: "server", message: "Server running", port: 3001 }); //Using pino logger
 });
