@@ -1,0 +1,41 @@
+name: Deploy Serverless (Dev)
+
+on:
+  push:
+    branches:
+      - dev   
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+
+    steps:
+      # 1️⃣ Get your code
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      # 2️⃣ Set up Node.js
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 18
+
+      # 3️⃣ Install dependencies
+      - name: Install dependencies
+        run: npm ci
+
+      # 4️⃣ Configure AWS credentials
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: eu-north-1
+
+      # 5️⃣ Deploy with Serverless
+      - name: Deploy Serverless service
+        env:
+          ADDIS_API_KEY: ${{ secrets.ADDIS_API_KEY }}
+          BEDROCK_OCR_MODEL_ID: ${{ secrets.BEDROCK_OCR_MODEL_ID }}
+          BEDROCK_RAG_MODEL_ID: ${{ secrets.BEDROCK_RAG_MODEL_ID }}
+        run: npx serverless deploy --stage dev --region eu-north-1

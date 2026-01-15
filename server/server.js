@@ -1175,8 +1175,8 @@
 //   logger.info({ stage: "server", message: "Server running", port: 3001 }); //Using pino logger
 // });
 
-//***************************************************Mocked API Endpoints version***************************** */
-//***************************************************Mocked API Endpoints version***************************** */
+//*******************************Mocked API Endpoints version for UI teams to test with ***************************** */
+//*******************************Mocked API Endpoints version for UI teams to test with ***************************** */
 // import express from "express";
 // import cors from "cors";
 // import multer from "multer";
@@ -1271,7 +1271,7 @@ import express from "express";
 import cors from "cors";
 import multer from "multer";
 import dotenv from "dotenv";
-import fetch from "node-fetch"; //will not be used in lambda serverless-express implementation.
+import fetch from "node-fetch"; 
 import rateLimit from "express-rate-limit";
 import pino from "pino";
 dotenv.config();

@@ -8,11 +8,12 @@
       "provider": {
         "name": "aws",
         "runtime": "nodejs20.x",
+        "timeout": 40,
         "region": "eu-north-1",
         "environment": {
           "ADDIS_API_KEY": "<REDACTED>",
-          "BEDROCK_OCR_MODEL_ID": "",
-          "BEDROCK_RAG_MODEL_ID": ""
+          "BEDROCK_OCR_MODEL_ID": "arn:aws:bedrock:eu-north-1:345254330226:inference-profile/eu.anthropic.claude-3-7-sonnet-20250219-v1:0",
+          "BEDROCK_RAG_MODEL_ID": "arn:aws:bedrock:eu-north-1:345254330226:inference-profile/eu.anthropic.claude-3-7-sonnet-20250219-v1:0"
         },
         "stage": "dev",
         "versionFunctions": true,
@@ -109,18 +110,18 @@
               "Properties": {
                 "Code": {
                   "S3Bucket": "serverless-framework-deployments-eu-north-1-ed37f412-e4e8",
-                  "S3Key": "serverless/math-assistant/dev/1768381948558-2026-01-14T09:12:28.558Z/math-assistant.zip"
+                  "S3Key": "serverless/math-assistant/dev/1768479723505-2026-01-15T12:22:03.505Z/math-assistant.zip"
                 },
                 "Handler": "server/lambda.handler",
                 "Runtime": "nodejs20.x",
                 "FunctionName": "math-assistant-dev-api",
                 "MemorySize": 1024,
-                "Timeout": 6,
+                "Timeout": 40,
                 "Environment": {
                   "Variables": {
                     "ADDIS_API_KEY": "<REDACTED>",
-                    "BEDROCK_OCR_MODEL_ID": "",
-                    "BEDROCK_RAG_MODEL_ID": ""
+                    "BEDROCK_OCR_MODEL_ID": "arn:aws:bedrock:eu-north-1:345254330226:inference-profile/eu.anthropic.claude-3-7-sonnet-20250219-v1:0",
+                    "BEDROCK_RAG_MODEL_ID": "arn:aws:bedrock:eu-north-1:345254330226:inference-profile/eu.anthropic.claude-3-7-sonnet-20250219-v1:0"
                   }
                 },
                 "Role": {
@@ -134,14 +135,14 @@
                 "ApiLogGroup"
               ]
             },
-            "ApiLambdaVersionwmefPsV54clAwkGUSoc8vK1pn4wz9Mx3Y6BMgGA": {
+            "ApiLambdaVersioncohmtNNyh4h6hpcqgpu21JQxiuXc0mLH5NlNvu83tk": {
               "Type": "AWS::Lambda::Version",
               "DeletionPolicy": "Retain",
               "Properties": {
                 "FunctionName": {
                   "Ref": "ApiLambdaFunction"
                 },
-                "CodeSha256": "o5gQ/Pccg7RXZXQc5zy5NbyMWZglzXBOezhoUkyLaKY="
+                "CodeSha256": "6RFrZyokTCV17CfJMF/op1AIOFuYBb10VopxFcRsSj8="
               }
             },
             "HttpApi": {
@@ -250,7 +251,7 @@
             "ApiLambdaFunctionQualifiedArn": {
               "Description": "Current Lambda function version",
               "Value": {
-                "Ref": "ApiLambdaVersionwmefPsV54clAwkGUSoc8vK1pn4wz9Mx3Y6BMgGA"
+                "Ref": "ApiLambdaVersioncohmtNNyh4h6hpcqgpu21JQxiuXc0mLH5NlNvu83tk"
               },
               "Export": {
                 "Name": "sls-math-assistant-dev-ApiLambdaFunctionQualifiedArn"
@@ -306,7 +307,7 @@
         "artifactsS3KeyDirname": "serverless/math-assistant/dev/code-artifacts",
         "deploymentBucket": "serverless-framework-deployments-eu-north-1-ed37f412-e4e8",
         "artifact": "C:\\Users\\Eyerusalem\\Desktop\\AWS\\Project phase\\MathAssist\\.serverless\\math-assistant.zip",
-        "artifactDirectoryName": "serverless/math-assistant/dev/1768381948558-2026-01-14T09:12:28.558Z"
+        "artifactDirectoryName": "serverless/math-assistant/dev/1768479723505-2026-01-15T12:22:03.505Z"
       },
       "functions": {
         "api": {
@@ -324,10 +325,10 @@
           "name": "math-assistant-dev-api",
           "package": {},
           "memory": 1024,
-          "timeout": 6,
+          "timeout": 40,
           "runtime": "nodejs20.x",
           "vpc": {},
-          "versionLogicalId": "ApiLambdaVersionwmefPsV54clAwkGUSoc8vK1pn4wz9Mx3Y6BMgGA"
+          "versionLogicalId": "ApiLambdaVersioncohmtNNyh4h6hpcqgpu21JQxiuXc0mLH5NlNvu83tk"
         }
       },
       "plugins": [
@@ -337,11 +338,12 @@
     "provider": {
       "name": "aws",
       "runtime": "nodejs20.x",
+      "timeout": 40,
       "region": "eu-north-1",
       "environment": {
         "ADDIS_API_KEY": "<REDACTED>",
-        "BEDROCK_OCR_MODEL_ID": "",
-        "BEDROCK_RAG_MODEL_ID": ""
+        "BEDROCK_OCR_MODEL_ID": "arn:aws:bedrock:eu-north-1:345254330226:inference-profile/eu.anthropic.claude-3-7-sonnet-20250219-v1:0",
+        "BEDROCK_RAG_MODEL_ID": "arn:aws:bedrock:eu-north-1:345254330226:inference-profile/eu.anthropic.claude-3-7-sonnet-20250219-v1:0"
       },
       "stage": "dev",
       "versionFunctions": true,
@@ -438,18 +440,18 @@
             "Properties": {
               "Code": {
                 "S3Bucket": "serverless-framework-deployments-eu-north-1-ed37f412-e4e8",
-                "S3Key": "serverless/math-assistant/dev/1768381948558-2026-01-14T09:12:28.558Z/math-assistant.zip"
+                "S3Key": "serverless/math-assistant/dev/1768479723505-2026-01-15T12:22:03.505Z/math-assistant.zip"
               },
               "Handler": "server/lambda.handler",
               "Runtime": "nodejs20.x",
               "FunctionName": "math-assistant-dev-api",
               "MemorySize": 1024,
-              "Timeout": 6,
+              "Timeout": 40,
               "Environment": {
                 "Variables": {
                   "ADDIS_API_KEY": "<REDACTED>",
-                  "BEDROCK_OCR_MODEL_ID": "",
-                  "BEDROCK_RAG_MODEL_ID": ""
+                  "BEDROCK_OCR_MODEL_ID": "arn:aws:bedrock:eu-north-1:345254330226:inference-profile/eu.anthropic.claude-3-7-sonnet-20250219-v1:0",
+                  "BEDROCK_RAG_MODEL_ID": "arn:aws:bedrock:eu-north-1:345254330226:inference-profile/eu.anthropic.claude-3-7-sonnet-20250219-v1:0"
                 }
               },
               "Role": {
@@ -463,14 +465,14 @@
               "ApiLogGroup"
             ]
           },
-          "ApiLambdaVersionwmefPsV54clAwkGUSoc8vK1pn4wz9Mx3Y6BMgGA": {
+          "ApiLambdaVersioncohmtNNyh4h6hpcqgpu21JQxiuXc0mLH5NlNvu83tk": {
             "Type": "AWS::Lambda::Version",
             "DeletionPolicy": "Retain",
             "Properties": {
               "FunctionName": {
                 "Ref": "ApiLambdaFunction"
               },
-              "CodeSha256": "o5gQ/Pccg7RXZXQc5zy5NbyMWZglzXBOezhoUkyLaKY="
+              "CodeSha256": "6RFrZyokTCV17CfJMF/op1AIOFuYBb10VopxFcRsSj8="
             }
           },
           "HttpApi": {
@@ -579,7 +581,7 @@
           "ApiLambdaFunctionQualifiedArn": {
             "Description": "Current Lambda function version",
             "Value": {
-              "Ref": "ApiLambdaVersionwmefPsV54clAwkGUSoc8vK1pn4wz9Mx3Y6BMgGA"
+              "Ref": "ApiLambdaVersioncohmtNNyh4h6hpcqgpu21JQxiuXc0mLH5NlNvu83tk"
             },
             "Export": {
               "Name": "sls-math-assistant-dev-ApiLambdaFunctionQualifiedArn"
@@ -632,30 +634,33 @@
       "serviceProvider": null,
       "instanceParameters": null
     },
-    "serviceRawFile": "service: math-assistant\r\n\r\nprovider:\r\n  name: aws\r\n  runtime: nodejs20.x # you can upgrade to nodejs20.x if you want\r\n  region: eu-north-1\r\n  environment:\r\n    ADDIS_API_KEY: ${env:ADDIS_API_KEY, \"\"}\r\n    BEDROCK_OCR_MODEL_ID: ${env:BEDROCK_OCR_MODEL_ID, \"\"}\r\n    BEDROCK_RAG_MODEL_ID: ${env:BEDROCK_RAG_MODEL_ID, \"\"}\r\npackage:\r\n  patterns:\r\n    - \"!client_experimental/**\"\r\n    - \"!frontend/**\"\r\n    - \"server/**\"\r\n    - \"lambda.js\"\r\n    - \"app.js\"\r\n    - \"package.json\"\r\n\r\nfunctions:\r\n  api:\r\n    handler: server/lambda.handler # <-- updated path to lambda.js inside server/\r\n    events:\r\n      - httpApi:\r\n          path: /api/process-question # specific path instead of wildcard '*'\r\n          method: post\r\n\r\nplugins:\r\n  - serverless-offline # this plugin can be used for local development and testing\r\n",
+    "serviceRawFile": "service: math-assistant\r\n\r\nprovider:\r\n  name: aws\r\n  runtime: nodejs20.x # you can upgrade to nodejs20.x if you want\r\n  timeout: 40 # to test locally with serverless-offline\r\n  region: eu-north-1\r\n  environment:\r\n    ADDIS_API_KEY: ${env:ADDIS_API_KEY, \"\"}\r\n    BEDROCK_OCR_MODEL_ID: ${env:BEDROCK_OCR_MODEL_ID, \"\"}\r\n    BEDROCK_RAG_MODEL_ID: ${env:BEDROCK_RAG_MODEL_ID, \"\"}\r\npackage:\r\n  patterns:\r\n    - \"!client_experimental/**\"\r\n    - \"!frontend/**\"\r\n    - \"server/**\"\r\n    - \"lambda.js\"\r\n    - \"app.js\"\r\n    - \"package.json\"\r\n\r\nfunctions:\r\n  api:\r\n    handler: server/lambda.handler # <-- updated path to lambda.js inside server/\r\n    events:\r\n      - httpApi:\r\n          path: /api/process-question # specific path instead of wildcard '*'\r\n          method: post\r\n\r\nplugins:\r\n  - serverless-offline # this plugin can be used for local development and testing\r\n",
     "command": [
       "deploy"
     ],
-    "options": {},
+    "options": {
+      "stage": "dev",
+      "region": "eu-north-1"
+    },
     "orgId": "5a7c1642-1d78-4a86-a5ff-b0da9c2b3949",
     "orgName": "studentbereket",
     "userId": null,
     "serviceProviderAwsAccountId": "345254330226",
     "serviceProviderAwsCfStackName": "math-assistant-dev",
-    "serviceProviderAwsCfStackId": "arn:aws:cloudformation:eu-north-1:345254330226:stack/math-assistant-dev/53ec7fb0-f0cf-11f0-9ac9-06f74c02aef1",
-    "serviceProviderAwsCfStackCreated": "2026-01-13T22:29:30.997Z",
-    "serviceProviderAwsCfStackUpdated": "2026-01-14T08:59:41.857Z",
-    "serviceProviderAwsCfStackStatus": "UPDATE_COMPLETE",
+    "serviceProviderAwsCfStackId": "arn:aws:cloudformation:eu-north-1:345254330226:stack/math-assistant-dev/cf928220-f20c-11f0-92af-0e8b8c642f4d",
+    "serviceProviderAwsCfStackCreated": "2026-01-15T12:22:08.883Z",
+    "serviceProviderAwsCfStackUpdated": null,
+    "serviceProviderAwsCfStackStatus": "CREATE_COMPLETE",
     "serviceProviderAwsCfStackOutputs": [
       {
         "OutputKey": "ApiLambdaFunctionQualifiedArn",
-        "OutputValue": "arn:aws:lambda:eu-north-1:345254330226:function:math-assistant-dev-api:2",
+        "OutputValue": "arn:aws:lambda:eu-north-1:345254330226:function:math-assistant-dev-api:4",
         "Description": "Current Lambda function version",
         "ExportName": "sls-math-assistant-dev-ApiLambdaFunctionQualifiedArn"
       },
       {
         "OutputKey": "HttpApiId",
-        "OutputValue": "me2bhg9is1",
+        "OutputValue": "qxtyy1n82d",
         "Description": "Id of the HTTP API",
         "ExportName": "sls-math-assistant-dev-HttpApiId"
       },
@@ -666,7 +671,7 @@
       },
       {
         "OutputKey": "HttpApiUrl",
-        "OutputValue": "https://me2bhg9is1.execute-api.eu-north-1.amazonaws.com",
+        "OutputValue": "https://qxtyy1n82d.execute-api.eu-north-1.amazonaws.com",
         "Description": "URL of the HTTP API",
         "ExportName": "sls-math-assistant-dev-HttpApiUrl"
       }
@@ -764,18 +769,18 @@
           "Properties": {
             "Code": {
               "S3Bucket": "serverless-framework-deployments-eu-north-1-ed37f412-e4e8",
-              "S3Key": "serverless/math-assistant/dev/1768381948558-2026-01-14T09:12:28.558Z/math-assistant.zip"
+              "S3Key": "serverless/math-assistant/dev/1768479723505-2026-01-15T12:22:03.505Z/math-assistant.zip"
             },
             "Handler": "server/lambda.handler",
             "Runtime": "nodejs20.x",
             "FunctionName": "math-assistant-dev-api",
             "MemorySize": 1024,
-            "Timeout": 6,
+            "Timeout": 40,
             "Environment": {
               "Variables": {
                 "ADDIS_API_KEY": "<REDACTED>",
-                "BEDROCK_OCR_MODEL_ID": "",
-                "BEDROCK_RAG_MODEL_ID": ""
+                "BEDROCK_OCR_MODEL_ID": "arn:aws:bedrock:eu-north-1:345254330226:inference-profile/eu.anthropic.claude-3-7-sonnet-20250219-v1:0",
+                "BEDROCK_RAG_MODEL_ID": "arn:aws:bedrock:eu-north-1:345254330226:inference-profile/eu.anthropic.claude-3-7-sonnet-20250219-v1:0"
               }
             },
             "Role": {
@@ -789,14 +794,14 @@
             "ApiLogGroup"
           ]
         },
-        "ApiLambdaVersionwmefPsV54clAwkGUSoc8vK1pn4wz9Mx3Y6BMgGA": {
+        "ApiLambdaVersioncohmtNNyh4h6hpcqgpu21JQxiuXc0mLH5NlNvu83tk": {
           "Type": "AWS::Lambda::Version",
           "DeletionPolicy": "Retain",
           "Properties": {
             "FunctionName": {
               "Ref": "ApiLambdaFunction"
             },
-            "CodeSha256": "o5gQ/Pccg7RXZXQc5zy5NbyMWZglzXBOezhoUkyLaKY="
+            "CodeSha256": "6RFrZyokTCV17CfJMF/op1AIOFuYBb10VopxFcRsSj8="
           }
         },
         "HttpApi": {
@@ -905,7 +910,7 @@
         "ApiLambdaFunctionQualifiedArn": {
           "Description": "Current Lambda function version",
           "Value": {
-            "Ref": "ApiLambdaVersionwmefPsV54clAwkGUSoc8vK1pn4wz9Mx3Y6BMgGA"
+            "Ref": "ApiLambdaVersioncohmtNNyh4h6hpcqgpu21JQxiuXc0mLH5NlNvu83tk"
           },
           "Export": {
             "Name": "sls-math-assistant-dev-ApiLambdaFunctionQualifiedArn"

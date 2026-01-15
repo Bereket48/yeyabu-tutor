@@ -45,55 +45,55 @@
 //Version-TWO- - sending ***any text prompt*** to be treated as hypothetical Bedrock output by node server and return TTS audio back here.
 //************************************************************ */
 //************************************************************ */
-import { useState } from "react";
+// import { useState } from "react";
 
-export default function App() {
-  const [prompt, setPrompt] = useState(""); // start empty
-  const [loading, setLoading] = useState(false);
+// export default function App() {
+//   const [prompt, setPrompt] = useState(""); // start empty
+//   const [loading, setLoading] = useState(false);
 
-  const readText = async () => {
-    if (!prompt.trim()) {
-      alert("Please enter some text to read.");
-      return;
-    }
+//   const readText = async () => {
+//     if (!prompt.trim()) {
+//       alert("Please enter some text to read.");
+//       return;
+//     }
 
-    setLoading(true);
-    try {
-      const res = await fetch("http://localhost:3001/generate-speech", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ prompt }),
-      });
+//     setLoading(true);
+//     try {
+//       const res = await fetch("http://localhost:3001/generate-speech", {
+//         method: "POST",
+//         headers: { "Content-Type": "application/json" },
+//         body: JSON.stringify({ prompt }),
+//       });
 
-      if (!res.ok) throw new Error("TTS request failed");
+//       if (!res.ok) throw new Error("TTS request failed");
 
-      const blob = await res.blob();
-      const audioUrl = URL.createObjectURL(blob);
-      new Audio(audioUrl).play();
-    } catch (err) {
-      console.error(err);
-      alert("Failed to generate speech");
-    } finally {
-      setLoading(false);
-    }
-  };
+//       const blob = await res.blob();
+//       const audioUrl = URL.createObjectURL(blob);
+//       new Audio(audioUrl).play();
+//     } catch (err) {
+//       console.error(err);
+//       alert("Failed to generate speech");
+//     } finally {
+//       setLoading(false);
+//     }
+//   };
 
-  return (
-    <div style={{ padding: "2rem" }}>
-      <h2>Text prompt-to-Speech (Hypothetical 2)</h2>
-      <textarea
-        rows={6}
-        style={{ width: "100%", marginBottom: "1rem" }}
-        placeholder="Type your text here..."
-        value={prompt}
-        onChange={(e) => setPrompt(e.target.value)}
-      />
-      <button onClick={readText} disabled={loading}>
-        {loading ? "Generating..." : "Read Text"}
-      </button>
-    </div>
-  );
-}
+//   return (
+//     <div style={{ padding: "2rem" }}>
+//       <h2>Text prompt-to-Speech (Hypothetical 2)</h2>
+//       <textarea
+//         rows={6}
+//         style={{ width: "100%", marginBottom: "1rem" }}
+//         placeholder="Type your text here..."
+//         value={prompt}
+//         onChange={(e) => setPrompt(e.target.value)}
+//       />
+//       <button onClick={readText} disabled={loading}>
+//         {loading ? "Generating..." : "Read Text"}
+//       </button>
+//     </div>
+//   );
+// }
 //Version-THREE- - Pipeline for cost effective OCR- - image-->[tesseract on text + Vision Ai on maths]=>structured data-->Bedrock-->TTS. But this won't be a choice because Tesseract is weak on handwritten Amharic.
 //************************************************************ */
 //************************************************************ */
@@ -318,418 +318,428 @@ export default function App() {
 // JSON normalization for RAG
 // Hints generation: via your RAG backend
 // TTS: Addis AI
-// import { useEffect, useRef, useState } from "react";
-// import * as pdfjsLib from "pdfjs-dist/legacy/build/pdf";
+import { useEffect, useRef, useState } from "react";
+import * as pdfjsLib from "pdfjs-dist/legacy/build/pdf";
 
-// // ------------------------
-// // Vite-compatible PDF worker
-// // ------------------------
-// pdfjsLib.GlobalWorkerOptions.workerSrc = new URL(
-//   "pdfjs-dist/legacy/build/pdf.worker.mjs",
-//   import.meta.url
-// ).toString();
+// ------------------------
+// Vite-compatible PDF worker
+// ------------------------
+pdfjsLib.GlobalWorkerOptions.workerSrc = new URL(
+  "pdfjs-dist/legacy/build/pdf.worker.mjs",
+  import.meta.url
+).toString();
 
-// export default function App() {
-//   /* ================================
-//      STATE
-//   ================================ */
-//   const [pdfFile, setPdfFile] = useState(null);
-//   const [pdfDoc, setPdfDoc] = useState(null);
-//   const [pageNumber, setPageNumber] = useState(1);
-//   const [scale, setScale] = useState(1); // initial scale = fit to width
-//   const [baseWidth, setBaseWidth] = useState(0);
+export default function App() {
+  /* ================================
+     STATE
+  ================================ */
+  const [pdfFile, setPdfFile] = useState(null);
+  const [pdfDoc, setPdfDoc] = useState(null);
+  const [pageNumber, setPageNumber] = useState(1);
+  const [scale, setScale] = useState(1); // initial scale = fit to width
+  const [baseWidth, setBaseWidth] = useState(0);
 
-//   const [textInput, setTextInput] = useState("");
-//   const [imageFile, setImageFile] = useState(null);
+  const [textInput, setTextInput] = useState("");
+  const [imageFile, setImageFile] = useState(null);
 
-//   const [sessionConfirm, setSessionConfirm] = useState(true);
-//   const [questionConfirm, setQuestionConfirm] = useState(false);
+  const [sessionConfirm, setSessionConfirm] = useState(true);
+  const [questionConfirm, setQuestionConfirm] = useState(false);
 
-//   const [ocrPreview, setOcrPreview] = useState(null);
-//   const [hints, setHints] = useState("");
-//   const [loading, setLoading] = useState(false);
+  const [ocrPreview, setOcrPreview] = useState(null);
+  const [hints, setHints] = useState("");
+  const [loading, setLoading] = useState(false);
 
-//   const canvasRef = useRef(null);
-//   const overlayRef = useRef(null);
-//   const containerRef = useRef(null);
-//   const pageInputRef = useRef(null);
+  const canvasRef = useRef(null);
+  const overlayRef = useRef(null);
+  const containerRef = useRef(null);
+  const pageInputRef = useRef(null);
 
-//   /* ================================
-//      LOAD PRELOADED PDF
-//   ================================ */
-//   useEffect(() => {
-//     setPdfFile("/Grade5_Mathematics.pdf"); // PDF in public folder
-//   }, []);
+  /* ================================
+     LOAD PRELOADED PDF
+  ================================ */
+  useEffect(() => {
+    setPdfFile("/Grade5_Mathematics.pdf"); // PDF in public folder
+  }, []);
 
-//   useEffect(() => {
-//     if (!pdfFile) return;
+  useEffect(() => {
+    if (!pdfFile) return;
 
-//     const loadPdf = async () => {
-//       const pdf = await pdfjsLib.getDocument(pdfFile).promise;
-//       setPdfDoc(pdf);
-//       setPageNumber(1);
-//     };
-//     loadPdf();
-//   }, [pdfFile]);
+    const loadPdf = async () => {
+      const pdf = await pdfjsLib.getDocument(pdfFile).promise;
+      setPdfDoc(pdf);
+      setPageNumber(1);
+    };
+    loadPdf();
+  }, [pdfFile]);
 
-//   /* ================================
-//      CALCULATE BASE WIDTH (fit window)
-//   ================================ */
-//   useEffect(() => {
-//     const updateWidth = () => {
-//       if (!containerRef.current) return;
-//       const width = containerRef.current.clientWidth;
-//       setBaseWidth(width);
-//     };
-//     updateWidth();
-//     window.addEventListener("resize", updateWidth);
-//     return () => window.removeEventListener("resize", updateWidth);
-//   }, []);
+  /* ================================
+     CALCULATE BASE WIDTH (fit window)
+  ================================ */
+  useEffect(() => {
+    const updateWidth = () => {
+      if (!containerRef.current) return;
+      const width = containerRef.current.clientWidth;
+      setBaseWidth(width);
+    };
+    updateWidth();
+    window.addEventListener("resize", updateWidth);
+    return () => window.removeEventListener("resize", updateWidth);
+  }, []);
 
-//   /* ================================
-//      RENDER PDF PAGE (multi-res, fit width)
-//   ================================ */
-//   useEffect(() => {
-//     if (!pdfDoc || !canvasRef.current || !baseWidth) return;
+  /* ================================
+     RENDER PDF PAGE (multi-res, fit width)
+  ================================ */
+  useEffect(() => {
+    if (!pdfDoc || !canvasRef.current || !baseWidth) return;
 
-//     const renderPage = async () => {
-//       const page = await pdfDoc.getPage(pageNumber);
-//       const canvas = canvasRef.current;
-//       const ctx = canvas.getContext("2d");
+    const renderPage = async () => {
+      const page = await pdfDoc.getPage(pageNumber);
+      const canvas = canvasRef.current;
+      const ctx = canvas.getContext("2d");
 
-//       if (canvas._renderTask) canvas._renderTask.cancel();
+      if (canvas._renderTask) canvas._renderTask.cancel();
 
-//       // Scale to baseWidth
-//       const viewport = page.getViewport({ scale: 1 });
-//       const scaleToFit = (baseWidth / viewport.width) * scale;
+      // Scale to baseWidth
+      const viewport = page.getViewport({ scale: 1 });
+      const scaleToFit = (baseWidth / viewport.width) * scale;
 
-//       const scaledViewport = page.getViewport({ scale: scaleToFit });
-//       canvas.width = scaledViewport.width;
-//       canvas.height = scaledViewport.height;
-//       ctx.clearRect(0, 0, canvas.width, canvas.height);
+      const scaledViewport = page.getViewport({ scale: scaleToFit });
+      canvas.width = scaledViewport.width;
+      canvas.height = scaledViewport.height;
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-//       canvas._renderTask = page.render({
-//         canvasContext: ctx,
-//         viewport: scaledViewport,
-//       });
+      canvas._renderTask = page.render({
+        canvasContext: ctx,
+        viewport: scaledViewport,
+      });
 
-//       try {
-//         await canvas._renderTask.promise;
-//         canvas._renderTask = null;
-//       } catch (err) {
-//         if (err?.name !== "RenderingCancelledException") console.error(err);
-//       }
-//     };
+      try {
+        await canvas._renderTask.promise;
+        canvas._renderTask = null;
+      } catch (err) {
+        if (err?.name !== "RenderingCancelledException") console.error(err);
+      }
+    };
 
-//     renderPage();
-//   }, [pdfDoc, pageNumber, scale, baseWidth]);
+    renderPage();
+  }, [pdfDoc, pageNumber, scale, baseWidth]);
 
-//   /* ================================
-//      DRAG SELECT → CROP
-//   ================================ */
-//   useEffect(() => {
-//     const overlay = overlayRef.current;
-//     if (!overlay) return;
+  /* ================================
+     DRAG SELECT → CROP
+  ================================ */
+  useEffect(() => {
+    const overlay = overlayRef.current;
+    if (!overlay) return;
 
-//     let box = null;
-//     let startX = 0;
-//     let startY = 0;
+    let box = null;
+    let startX = 0;
+    let startY = 0;
 
-//     const pointerDown = (e) => {
-//       startX = e.offsetX;
-//       startY = e.offsetY;
+    const pointerDown = (e) => {
+      startX = e.offsetX;
+      startY = e.offsetY;
 
-//       box = document.createElement("div");
-//       Object.assign(box.style, {
-//         position: "absolute",
-//         border: "2px dashed #4a90e2",
-//         background: "rgba(74,144,226,0.2)",
-//         pointerEvents: "none",
-//         left: `${startX}px`,
-//         top: `${startY}px`,
-//       });
+      box = document.createElement("div");
+      Object.assign(box.style, {
+        position: "absolute",
+        border: "2px dashed #4a90e2",
+        background: "rgba(74,144,226,0.2)",
+        pointerEvents: "none",
+        left: `${startX}px`,
+        top: `${startY}px`,
+      });
 
-//       overlay.appendChild(box);
-//     };
+      overlay.appendChild(box);
+    };
 
-//     const pointerMove = (e) => {
-//       if (!box) return;
-//       const x = Math.min(startX, e.offsetX);
-//       const y = Math.min(startY, e.offsetY);
-//       const w = Math.abs(e.offsetX - startX);
-//       const h = Math.abs(e.offsetY - startY);
-//       Object.assign(box.style, {
-//         left: `${x}px`,
-//         top: `${y}px`,
-//         width: `${w}px`,
-//         height: `${h}px`,
-//       });
-//     };
+    const pointerMove = (e) => {
+      if (!box) return;
+      const x = Math.min(startX, e.offsetX);
+      const y = Math.min(startY, e.offsetY);
+      const w = Math.abs(e.offsetX - startX);
+      const h = Math.abs(e.offsetY - startY);
+      Object.assign(box.style, {
+        left: `${x}px`,
+        top: `${y}px`,
+        width: `${w}px`,
+        height: `${h}px`,
+      });
+    };
 
-//     const pointerUp = () => {
-//       if (!box) return;
+    const pointerUp = () => {
+      if (!box) return;
 
-//       const rect = box.getBoundingClientRect();
-//       const canvas = canvasRef.current;
-//       const scaleX = canvas.width / canvas.getBoundingClientRect().width;
-//       const scaleY = canvas.height / canvas.getBoundingClientRect().height;
+      const rect = box.getBoundingClientRect();
+      const canvas = canvasRef.current;
+      const scaleX = canvas.width / canvas.getBoundingClientRect().width;
+      const scaleY = canvas.height / canvas.getBoundingClientRect().height;
 
-//       const cropCanvas = document.createElement("canvas");
-//       cropCanvas.width = rect.width * scaleX;
-//       cropCanvas.height = rect.height * scaleY;
+      const cropCanvas = document.createElement("canvas");
+      cropCanvas.width = rect.width * scaleX;
+      cropCanvas.height = rect.height * scaleY;
 
-//       const ctx = cropCanvas.getContext("2d");
-//       ctx.drawImage(
-//         canvas,
-//         (rect.left - canvas.getBoundingClientRect().left) * scaleX,
-//         (rect.top - canvas.getBoundingClientRect().top) * scaleY,
-//         cropCanvas.width,
-//         cropCanvas.height,
-//         0,
-//         0,
-//         cropCanvas.width,
-//         cropCanvas.height
-//       );
+      const ctx = cropCanvas.getContext("2d");
+      ctx.drawImage(
+        canvas,
+        (rect.left - canvas.getBoundingClientRect().left) * scaleX,
+        (rect.top - canvas.getBoundingClientRect().top) * scaleY,
+        cropCanvas.width,
+        cropCanvas.height,
+        0,
+        0,
+        cropCanvas.width,
+        cropCanvas.height
+      );
 
-//       cropCanvas.toBlob((blob) => {
-//         submitQuestion({
-//           file: blob,
-//           sourceType: "pdf",
-//           pageNumber,
-//         });
-//       });
+      cropCanvas.toBlob((blob) => {
+        submitQuestion({
+          file: blob,
+          sourceType: "pdf",
+          pageNumber,
+        });
+      });
 
-//       box.remove();
-//       box = null;
-//     };
+      box.remove();
+      box = null;
+    };
 
-//     overlay.addEventListener("pointerdown", pointerDown);
-//     overlay.addEventListener("pointermove", pointerMove);
-//     overlay.addEventListener("pointerup", pointerUp);
+    overlay.addEventListener("pointerdown", pointerDown);
+    overlay.addEventListener("pointermove", pointerMove);
+    overlay.addEventListener("pointerup", pointerUp);
 
-//     return () => {
-//       overlay.removeEventListener("pointerdown", pointerDown);
-//       overlay.removeEventListener("pointermove", pointerMove);
-//       overlay.removeEventListener("pointerup", pointerUp);
-//     };
-//   }, [pdfDoc, pageNumber, scale, baseWidth]);
+    return () => {
+      overlay.removeEventListener("pointerdown", pointerDown);
+      overlay.removeEventListener("pointermove", pointerMove);
+      overlay.removeEventListener("pointerup", pointerUp);
+    };
+  }, [pdfDoc, pageNumber, scale, baseWidth]);
 
-//   /* ================================
-//      SUBMIT QUESTION
-//   ================================ */
-//   const submitQuestion = async ({
-//     file = null,
-//     sourceType = null,
-//     pageNumber = null,
-//     confirmedText = null,
-//   } = {}) => {
-//     setLoading(true);
-//     const fd = new FormData();
+  /* ================================
+     SUBMIT QUESTION
+  ================================ */
+  const submitQuestion = async ({
+    file = null,
+    sourceType = null,
+    pageNumber = null,
+    confirmedText = null,
+  } = {}) => {
+    setLoading(true);
+    const fd = new FormData();
 
-//     if (confirmedText) {
-//       // from OCR confirmation
-//       fd.append("text_input", confirmedText); // always treat confirmed text as text input
-//     } else if (textInput) {
-//       fd.append("text_input", textInput); // direct text input
-//     } else if (file) {
-//       // from PDF drag-select
-//       fd.append("input_file", file);
-//       fd.append("source_type", sourceType);
-//       if (pageNumber) fd.append("page_number", pageNumber);
-//     } else if (imageFile) {
-//       // from image upload
-//       fd.append("input_file", imageFile);
-//       fd.append("source_type", "image");
-//     }
+    if (confirmedText) {
+      // from OCR confirmation
+      fd.append("text_input", confirmedText); // always treat confirmed text as text input
+    } else if (textInput) {
+      fd.append("text_input", textInput); // direct text input
+    } else if (file) {
+      // from PDF drag-select
+      fd.append("input_file", file);
+      fd.append("source_type", sourceType);
+      if (pageNumber) fd.append("page_number", pageNumber);
+    } else if (imageFile) {
+      // from image upload
+      fd.append("input_file", imageFile);
+      fd.append("source_type", "image");
+    }
 
-//     fd.append("confirm_session", sessionConfirm);
-//     fd.append("confirm_question", questionConfirm);
+    fd.append("confirm_session", sessionConfirm);
+    fd.append("confirm_question", questionConfirm);
 
-//     const res = await fetch("http://localhost:3001/api/process-question", {
-//       method: "POST",
-//       body: fd,
-//     });
-//     // if (!res.ok) {
-//     //   const err = await res.json();
-//     //   alert(err.error || "Unknown error");
-//     //   setLoading(false);
-//     //   return;
-//     // }
-//     const data = await res.json();
-//     setLoading(false);
+    const res = await fetch("http://localhost:3001/api/process-question", {
+      method: "POST",
+      body: fd,
+    });
+    // if (!res.ok) {
+    //   const err = await res.json();
+    //   alert(err.error || "Unknown error");
+    //   setLoading(false);
+    //   return;
+    // }
+    const data = await res.json();
+    setLoading(false);
 
-//     if (data.needs_confirmation) {
-//       setOcrPreview(data.ocr_result);
-//       return;
-//     }
+    if (data.status === "ocr_confirmation_required") {
+      setOcrPreview({
+        question_text: data.ocr_text,
+        metadata: data.metadata,
+        scope: data.scope,
+      });
+      return;
+    }
 
-//     setHints(data.text);
+    setHints(data.text);
 
-//     if (data.audio) {
-//       new Audio(`data:audio/wav;base64,${data.audio}`).play();
-//     }
-//   };
+    if (data.audio) {
+      new Audio(`data:audio/wav;base64,${data.audio}`).play();
+    }
+  };
 
-//   const confirmOCR = () => {
-//     submitQuestion({ confirmedText: ocrPreview.question_text });
-//     setOcrPreview(null);
-//   };
+  const confirmOCR = () => {
+    setSessionConfirm(false);
+    setQuestionConfirm(false);
 
-//   /* ================================
-//      UI
-//   ================================ */
-//   return (
-//     <div
-//       ref={containerRef}
-//       style={{ padding: 24, maxWidth: "100%", margin: "auto" }}
-//     >
-//       <h2>📘 Math Question Assistant</h2>
+    submitQuestion({
+      confirmedText: ocrPreview.question_text,
+    });
 
-//       {/* Confirmation toggles */}
-//       <label>
-//         <input
-//           type="checkbox"
-//           checked={sessionConfirm}
-//           onChange={(e) => setSessionConfirm(e.target.checked)}
-//         />{" "}
-//         Session confirmation
-//       </label>
-//       <br />
-//       <label>
-//         <input
-//           type="checkbox"
-//           checked={questionConfirm}
-//           onChange={(e) => setQuestionConfirm(e.target.checked)}
-//         />{" "}
-//         Question confirmation
-//       </label>
+    setOcrPreview(null);
+  };
 
-//       <hr />
+  /* ================================
+     UI
+  ================================ */
+  return (
+    <div
+      ref={containerRef}
+      style={{ padding: 24, maxWidth: "100%", margin: "auto" }}
+    >
+      <h2>📘 Math Question Assistant</h2>
 
-//       {/* Text input */}
-//       <textarea
-//         rows={4}
-//         placeholder="Type question"
-//         value={textInput}
-//         onChange={(e) => setTextInput(e.target.value)}
-//         style={{ width: "100%" }}
-//       />
+      {/* Confirmation toggles */}
+      <label>
+        <input
+          type="checkbox"
+          checked={sessionConfirm}
+          onChange={(e) => setSessionConfirm(e.target.checked)}
+        />{" "}
+        Session confirmation
+      </label>
+      <br />
+      <label>
+        <input
+          type="checkbox"
+          checked={questionConfirm}
+          onChange={(e) => setQuestionConfirm(e.target.checked)}
+        />{" "}
+        Question confirmation
+      </label>
 
-//       <p style={{ textAlign: "center" }}>— OR —</p>
+      <hr />
 
-//       {/* Image upload */}
-//       <input
-//         type="file"
-//         accept="image/*"
-//         onChange={(e) => setImageFile(e.target.files[0])}
-//       />
+      {/* Text input */}
+      <textarea
+        rows={4}
+        placeholder="Type question"
+        value={textInput}
+        onChange={(e) => setTextInput(e.target.value)}
+        style={{ width: "100%" }}
+      />
 
-//       <hr />
+      <p style={{ textAlign: "center" }}>— OR —</p>
 
-//       {/* PDF */}
-//       {pdfDoc && (
-//         <>
-//           <div
-//             style={{
-//               marginBottom: 8,
-//               display: "flex",
-//               alignItems: "center",
-//               gap: 8,
-//             }}
-//           >
-//             <button
-//               disabled={pageNumber <= 1}
-//               onClick={() => setPageNumber((p) => p - 1)}
-//             >
-//               ◀
-//             </button>
-//             <span>Page </span>
-//             <input
-//               type="number"
-//               ref={pageInputRef}
-//               value={pageNumber}
-//               min={1}
-//               max={pdfDoc.numPages}
-//               onChange={(e) => {
-//                 let val = parseInt(e.target.value);
-//                 if (val < 1) val = 1;
-//                 if (val > pdfDoc.numPages) val = pdfDoc.numPages;
-//                 setPageNumber(val);
-//               }}
-//               style={{ width: 50 }}
-//             />
-//             <span> / {pdfDoc.numPages}</span>
-//             <button
-//               disabled={pageNumber >= pdfDoc.numPages}
-//               onClick={() => setPageNumber((p) => p + 1)}
-//             >
-//               ▶
-//             </button>
-//             <button onClick={() => setScale((s) => Math.max(0.1, s - 0.2))}>
-//               Zoom -
-//             </button>
-//             <button onClick={() => setScale((s) => Math.min(5, s + 0.2))}>
-//               Zoom +
-//             </button>
-//           </div>
+      {/* Image upload */}
+      <input
+        type="file"
+        accept="image/*"
+        onChange={(e) => setImageFile(e.target.files[0])}
+      />
 
-//           <div
-//             style={{
-//               position: "relative",
-//               display: "inline-block",
-//               width: "100%",
-//             }}
-//           >
-//             <canvas
-//               ref={canvasRef}
-//               style={{
-//                 border: "1px solid black",
-//                 display: "block",
-//                 width: "100%",
-//               }}
-//             />
-//             <div
-//               ref={overlayRef}
-//               style={{
-//                 position: "absolute",
-//                 inset: 0,
-//                 cursor: "crosshair",
-//                 zIndex: 1,
-//               }}
-//             />
-//           </div>
-//         </>
-//       )}
+      <hr />
 
-//       <hr />
+      {/* PDF */}
+      {pdfDoc && (
+        <>
+          <div
+            style={{
+              marginBottom: 8,
+              display: "flex",
+              alignItems: "center",
+              gap: 8,
+            }}
+          >
+            <button
+              disabled={pageNumber <= 1}
+              onClick={() => setPageNumber((p) => p - 1)}
+            >
+              ◀
+            </button>
+            <span>Page </span>
+            <input
+              type="number"
+              ref={pageInputRef}
+              value={pageNumber}
+              min={1}
+              max={pdfDoc.numPages}
+              onChange={(e) => {
+                let val = parseInt(e.target.value);
+                if (val < 1) val = 1;
+                if (val > pdfDoc.numPages) val = pdfDoc.numPages;
+                setPageNumber(val);
+              }}
+              style={{ width: 50 }}
+            />
+            <span> / {pdfDoc.numPages}</span>
+            <button
+              disabled={pageNumber >= pdfDoc.numPages}
+              onClick={() => setPageNumber((p) => p + 1)}
+            >
+              ▶
+            </button>
+            <button onClick={() => setScale((s) => Math.max(0.1, s - 0.2))}>
+              Zoom -
+            </button>
+            <button onClick={() => setScale((s) => Math.min(5, s + 0.2))}>
+              Zoom +
+            </button>
+          </div>
 
-//       <button onClick={() => submitQuestion()} disabled={loading}>
-//         {loading ? "Processing..." : "Submit"}
-//       </button>
+          <div
+            style={{
+              position: "relative",
+              display: "inline-block",
+              width: "100%",
+            }}
+          >
+            <canvas
+              ref={canvasRef}
+              style={{
+                border: "1px solid black",
+                display: "block",
+                width: "100%",
+              }}
+            />
+            <div
+              ref={overlayRef}
+              style={{
+                position: "absolute",
+                inset: 0,
+                cursor: "crosshair",
+                zIndex: 1,
+              }}
+            />
+          </div>
+        </>
+      )}
 
-//       {/* OCR confirmation */}
-//       {ocrPreview && (
-//         <div style={{ marginTop: 24 }}>
-//           <h3>Confirm OCR</h3>
-//           <textarea
-//             rows={5}
-//             value={ocrPreview.question_text}
-//             onChange={(e) =>
-//               setOcrPreview({ ...ocrPreview, question_text: e.target.value })
-//             }
-//             style={{ width: "100%" }}
-//           />
-//           <button onClick={confirmOCR}>Confirm</button>
-//         </div>
-//       )}
+      <hr />
 
-//       {/* Hints output */}
-//       {hints && (
-//         <div style={{ marginTop: 24 }}>
-//           <h3>Hints</h3>
-//           <pre>{hints}</pre>
-//         </div>
-//       )}
-//     </div>
-//   );
-// }
+      <button onClick={() => submitQuestion()} disabled={loading}>
+        {loading ? "Processing..." : "Submit"}
+      </button>
+
+      {/* OCR confirmation */}
+      {ocrPreview && (
+        <div style={{ marginTop: 24 }}>
+          <h3>Confirm OCR</h3>
+          <textarea
+            rows={5}
+            value={ocrPreview.question_text}
+            onChange={(e) =>
+              setOcrPreview({ ...ocrPreview, question_text: e.target.value })
+            }
+            style={{ width: "100%" }}
+          />
+          <button onClick={confirmOCR}>Confirm</button>
+        </div>
+      )}
+
+      {/* Hints output */}
+      {hints && (
+        <div style={{ marginTop: 24 }}>
+          <h3>Hints</h3>
+          <pre>{hints}</pre>
+        </div>
+      )}
+    </div>
+  );
+}

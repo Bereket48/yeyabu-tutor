@@ -3,7 +3,7 @@ service: math-assistant
 provider:
   name: aws
   runtime: nodejs20.x # you can upgrade to nodejs20.x if you want
-  timeout: 30 # to test locally with serverless-offline
+  timeout: 30 # Max timeout API Gateway allows for HTTP APIs
   region: eu-north-1
   environment:
     ADDIS_API_KEY: ${env:ADDIS_API_KEY, ""}
