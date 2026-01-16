@@ -5,7 +5,7 @@ import aiLogo from "../../assets/logo-1.png";
 import PdfViewer from "../../components/PdfViewer";
 import StudentProfileModal from "../../components/studentProfileModal";
 
-const API_BASE = import.meta.env.VITE_API_BASE || "http://localhost:5000";
+const API_BASE = import.meta.env.VITE_API_BASE || "http://localhost:3001";
 
 const Chat = () => {
   /* ================= STUDENT PROFILE ================= */
@@ -15,13 +15,17 @@ const Chat = () => {
   const [showProfileModal, setShowProfileModal] = useState(!parsedProfile);
 
   const studentName = parsedProfile?.name || "";
-  const gender = parsedProfile?.gender || "unknown"; // safe fallback
+  const gender = parsedProfile?.gender || "unknown";
 
-  // ✅ Correct Amharic greeting by gender
+  // const greetingText = parsedProfile
+  //   ? gender === "male"
+  //     ? `ሰላም ${studentName}! 🤖 አንተ የ5ኛ የሂሳብ ጥያቄ ልትጠይቅ ትችላለህ። እባክህ ጥያቄህን ጻፍ ወይም ፎቶ / PDF ላክ።`
+  //     : `ሰላም ${studentName}! 🤖 አንቺ የ5ኛ የሂሳብ ጥያቄ ልትጠይቂ ትችያለሽ። እባክሽ ጥያቄሽን ጻፊ ወይም ፎቶ / PDF ላኪ።`
+  //   : "ሰላም! 🤖";
   const greetingText = parsedProfile
     ? gender === "male"
-      ? `ሰላም ${studentName}! 🤖 አንተ የP5 የሂሳብ ጥያቄ ልትጠይቅ ትችላለህ። እባክህ ጥያቄህን ጻፍ ወይም ፎቶ / PDF ላክ።`
-      : `ሰላም ${studentName}! 🤖 አንቺ የP5 የሂሳብ ጥያቄ ልትጠይቂ ትችያለሽ። እባክሽ ጥያቄሽን ጻፊ ወይም ፎቶ / PDF ላኪ።`
+      ? `እንኳን ደህና መጣህ! 🤖 እኔ የ5ኛ ክፍል የሂሳብ ትምህርት አጋዥ ፕሮግራም ነኝ። እባክህ የከበደህን ጥያቄ ጻፍ ወይንም አያይዝ።`
+      : `እንኳን ደህና መጣሽ! 🤖 እኔ የ5ኛ ክፍል የሂሳብ ትምህርት አጋዥ ፕሮግራም ነኝ። እባክሽ የከበደሽን ጥያቄ ጻፊ ወይንም አያይዢ።`
     : "ሰላም! 🤖";
 
   /* ================= CHAT STATE ================= */
@@ -83,55 +87,75 @@ const Chat = () => {
 
     setSending(true);
 
+    // Add user message to chat
     const userMsg = {
       sender: "user",
       text: textInput,
       image: preview,
     };
-
     setMessages((prev) => [...prev, userMsg]);
     setTextInput("");
 
     try {
       let response;
 
-      /* -------- TEXT -------- */
+      /* -------- TEXT INPUT -------- */
       if (textInput && !file && !pdfSnippet) {
         response = await axios.post(
           `${API_BASE}/api/process-question`,
           {
             text_input: textInput,
+            confirm_question: false,
+            ocr_enabled: ocrEnabled,
+            // toggle user confirmation
             student_name: studentName,
             student_gender: gender,
-            confirm_session: !ocrEnabled,
-            confirm_question: !ocrEnabled,
             page_number: 1,
           },
           { headers: { "Content-Type": "application/json" } }
         );
       }
 
-      /* -------- IMAGE / PDF SNIPPET -------- */
+      /* -------- IMAGE / PDF -------- */
       if (file || pdfSnippet) {
         const fd = new FormData();
         fd.append("input_file", file || pdfSnippet);
         fd.append("page_number", 1);
-        fd.append("source_type", "image");
+        fd.append("source_type", file ? "image" : "pdf");
+        fd.append("confirm_question", "false"); // not confirmed yet
+        fd.append("ocr_enabled", ocrEnabled ? "true" : "false");
+
         fd.append("student_name", studentName);
         fd.append("student_gender", gender);
-        fd.append("confirm_session", !ocrEnabled);
-        fd.append("confirm_question", !ocrEnabled);
 
         response = await axios.post(`${API_BASE}/api/process-question`, fd);
       }
 
-      const aiReply = {
-        sender: "ai",
-        text:
-          response?.data?.answer ||
-          `${studentName}, መልስ ማግኘት አልተቻለም። እንደገና ሞክር።`,
-        audio: response?.data?.audio_url || null,
-      };
+      /* -------- HANDLE RESPONSE -------- */
+      let aiReply;
+
+      if (response?.data?.status === "ocr_confirmation_required") {
+        aiReply = {
+          sender: "ai",
+          text: response.data.message,
+          audio: null,
+        };
+
+        // Prefill input for user to edit OCR text
+        setTextInput(response.data.ocr_text || "");
+      } else {
+        const audioSrc = response?.data?.audio
+          ? `data:audio/wav;base64,${response.data.audio}`
+          : null;
+
+        aiReply = {
+          sender: "ai",
+          text:
+            response?.data?.text ||
+            `${studentName}, መልስ ማግኘት አልተቻለም። እንደገና ሞክር።`,
+          audio: audioSrc,
+        };
+      }
 
       setMessages((prev) => [...prev, aiReply]);
     } catch (err) {
@@ -141,6 +165,7 @@ const Chat = () => {
         {
           sender: "ai",
           text: `${studentName}, ስህተት ተፈጥሯል። እባክህ እንደገና ሞክር።`,
+          audio: null,
         },
       ]);
     } finally {
@@ -196,7 +221,7 @@ const Chat = () => {
 
               {msg.audio && (
                 <audio controls className="mt-2 w-full">
-                  <source src={msg.audio} type="audio/mpeg" />
+                  <source src={msg.audio} type="audio/wav" />
                 </audio>
               )}
 
