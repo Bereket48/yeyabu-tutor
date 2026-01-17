@@ -1,25 +1,25 @@
-import { InvokeModelCommand } from "@aws-sdk/client-bedrock-runtime";
-import { TextDecoder } from "util";
+import {
+  BedrockAgentRuntimeClient,
+  RetrieveAndGenerateCommand,
+} from "@aws-sdk/client-bedrock-agent-runtime";
 import pino from "pino";
 
 const logger = pino({ level: "info" });
-
+// Create client ONCE and reuse it
+const bedrockAgentClient = new BedrockAgentRuntimeClient({
+  region: "eu-north-1", // change if needed
+});
 export async function runRAG(
   questionText,
-  bedrockClient,
-  BEDROCK_RAG_MODEL_ID,
+  BEDROCK_RAG_MODEL_ARN,
+  KB_ID,
   name,
   gender
 ) {
   let hints = "ምንም መረጃ አልተገኘም"; // default if RAG fails
 
   try {
-    // Determine pronoun based on gender
-    let pronoun = "";
-    if (gender === "male") pronoun = "አንተ";
-    else if (gender === "female") pronoun = "አንቺ";
-    else pronoun = "አንተ";
-
+    const pronoun = gender === "female" ? "አንቺ" : "አንተ";
     // Fallback name
     const studentName = name?.trim() || "ተማሪ";
 
@@ -36,36 +36,37 @@ Step 1 (internal, do NOT output):
 
 Step 2 (output only):
 - Address ${studentName} personally using their name and pronoun (${pronoun}) in Amharic.
-- Give only 1 or 2 reasoning hints that help the student think visually or intuitively.
+- Give only 1 to 3 reasoning hints that help the student think visually or intuitively.
 - Use ONLY mathematical terms, methods, and phrasing that appear in the provided knowledge base.
 - Do NOT invent terminology, symbols, or strategies.
 - Do NOT give the final answer.
-- Be encouraging, playful, and concise (1-3 short sentences).
+- Be encouraging, playful, and concise.
 
 Question:
 ${questionText}
 `;
 
-    const ragResp = await bedrockClient.send(
-      new InvokeModelCommand({
-        modelId: BEDROCK_RAG_MODEL_ID,
-        contentType: "application/json",
-        accept: "application/json",
-        body: JSON.stringify({
-          anthropic_version: "bedrock-2023-05-31",
-          max_tokens: 300,
-          temperature: 0.1,
-          messages: [
-            { role: "user", content: [{ type: "text", text: prompt }] },
-          ],
-        }),
+    const response = await bedrockAgentClient.send(
+      new RetrieveAndGenerateCommand({
+        input: { text: prompt },
+        retrieveAndGenerateConfiguration: {
+          type: "KNOWLEDGE_BASE",
+          knowledgeBaseConfiguration: {
+            knowledgeBaseId: KB_ID,
+            modelArn: BEDROCK_RAG_MODEL_ARN,
+            retrievalConfiguration: {
+              vectorSearchConfiguration: {
+                numberOfResults: 4,
+              },
+            },
+          },
+        },
       })
     );
-
-    const ragOutput = JSON.parse(new TextDecoder().decode(ragResp.body));
-    hints = ragOutput?.content?.[0]?.text || hints;
-
-    return hints;
+    if (!response?.output?.text) {
+      return hints;
+    }
+    return response.output.text;
   } catch (err) {
     logger.error({
       stage: "RAG",

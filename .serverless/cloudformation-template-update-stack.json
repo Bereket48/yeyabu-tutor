@@ -65,6 +65,25 @@
                       "Fn::Sub": "arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/lambda/math-assistant-dev*:*:*"
                     }
                   ]
+                },
+                {
+                  "Effect": "Allow",
+                  "Action": [
+                    "bedrock:InvokeModel",
+                    "bedrock:InvokeModelWithResponseStream"
+                  ],
+                  "Resource": "*"
+                },
+                {
+                  "Effect": "Allow",
+                  "Action": [
+                    "bedrock:ListFoundationModels",
+                    "bedrock:Retrieve",
+                    "bedrock:RetrieveAndGenerate",
+                    "bedrock:GetKnowledgeBase",
+                    "bedrock:ListKnowledgeBases"
+                  ],
+                  "Resource": "*"
                 }
               ]
             }
@@ -91,18 +110,18 @@
       "Properties": {
         "Code": {
           "S3Bucket": "serverless-framework-deployments-eu-north-1-ed37f412-e4e8",
-          "S3Key": "serverless/math-assistant/dev/1768479723505-2026-01-15T12:22:03.505Z/math-assistant.zip"
+          "S3Key": "serverless/math-assistant/dev/1768567369227-2026-01-16T12:42:49.227Z/math-assistant.zip"
         },
         "Handler": "server/lambda.handler",
         "Runtime": "nodejs20.x",
         "FunctionName": "math-assistant-dev-api",
         "MemorySize": 1024,
-        "Timeout": 40,
+        "Timeout": 29,
         "Environment": {
           "Variables": {
-            "ADDIS_API_KEY": "sk_32133c4d-d57f-4147-9837-7326fd983650_f5906ed8b693ecb393ac84d05ded82f76842b83a9ba200d97e4a72fdd026dcfd",
-            "BEDROCK_OCR_MODEL_ID": "arn:aws:bedrock:eu-north-1:345254330226:inference-profile/eu.anthropic.claude-3-7-sonnet-20250219-v1:0",
-            "BEDROCK_RAG_MODEL_ID": "arn:aws:bedrock:eu-north-1:345254330226:inference-profile/eu.anthropic.claude-3-7-sonnet-20250219-v1:0"
+            "ADDIS_API_KEY": "",
+            "BEDROCK_OCR_MODEL_ID": "",
+            "BEDROCK_RAG_MODEL_ID": ""
           }
         },
         "Role": {
@@ -116,14 +135,14 @@
         "ApiLogGroup"
       ]
     },
-    "ApiLambdaVersioncohmtNNyh4h6hpcqgpu21JQxiuXc0mLH5NlNvu83tk": {
+    "ApiLambdaVersionwwSl4tsapD8EtNTvZ984g2IFnlr5AePbMtlCLJnEWHc": {
       "Type": "AWS::Lambda::Version",
       "DeletionPolicy": "Retain",
       "Properties": {
         "FunctionName": {
           "Ref": "ApiLambdaFunction"
         },
-        "CodeSha256": "6RFrZyokTCV17CfJMF/op1AIOFuYBb10VopxFcRsSj8="
+        "CodeSha256": "D5Jrk6fqC/YXi7Y/fZzrocClUnZZQ/pWJm8DZCW2O/g="
       }
     },
     "HttpApi": {
@@ -232,7 +251,7 @@
     "ApiLambdaFunctionQualifiedArn": {
       "Description": "Current Lambda function version",
       "Value": {
-        "Ref": "ApiLambdaVersioncohmtNNyh4h6hpcqgpu21JQxiuXc0mLH5NlNvu83tk"
+        "Ref": "ApiLambdaVersionwwSl4tsapD8EtNTvZ984g2IFnlr5AePbMtlCLJnEWHc"
       },
       "Export": {
         "Name": "sls-math-assistant-dev-ApiLambdaFunctionQualifiedArn"

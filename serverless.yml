@@ -2,38 +2,63 @@ service: math-assistant
 
 provider:
   name: aws
-  runtime: nodejs18.x # you can upgrade to nodejs20.x if you want
-  timeout: 30 # Max timeout API Gateway allows for HTTP APIs
+  runtime: nodejs20.x
+  timeout: 29
   region: eu-north-1
+
   iam:
     role:
       statements:
+        # Allow Bedrock inference (OCR, RAG, any model)
         - Effect: Allow
           Action:
             - bedrock:InvokeModel
-          Resource:
-            - !Sub arn:aws:bedrock:${AWS::Region}:${AWS::AccountId}:inference-profile/${BEDROCK_OCR_MODEL_ID}
-            - !Sub arn:aws:bedrock:${AWS::Region}:${AWS::AccountId}:inference-profile/${BEDROCK_RAG_MODEL_ID}
+            - bedrock:InvokeModelWithResponseStream
+          Resource: "*" # wildcard avoids unresolved variable issues
+
+        # Broad permissions for Foundation Models and Knowledge Bases
+        - Effect: Allow
+          Action:
+            - bedrock:ListFoundationModels
+            - bedrock:Retrieve
+            - bedrock:RetrieveAndGenerate
+            - bedrock:GetKnowledgeBase
+            - bedrock:ListKnowledgeBases
+          Resource: "*"
+
   environment:
     ADDIS_API_KEY: ${env:ADDIS_API_KEY, ""}
     BEDROCK_OCR_MODEL_ID: ${env:BEDROCK_OCR_MODEL_ID, ""}
     BEDROCK_RAG_MODEL_ID: ${env:BEDROCK_RAG_MODEL_ID, ""}
+
 package:
   patterns:
-    - "!client_experimental/**"
-    - "!frontend/**"
     - "server/**"
-    - "lambda.js"
-    - "app.js"
-    - "package.json"
+    - "!server/.env"
+    - "!server/models/**" # exclude local model files
+    - "!server/cache/**" # exclude caches
+    - "!**/*.test.js"
+    - "!client/**"
+    - "!node_modules/aws-sdk/**" # AWS SDK is built-in
 
 functions:
   api:
-    handler: server/lambda.handler # <-- updated path to lambda.js inside server/
+    handler: server/lambda.handler
     events:
       - httpApi:
-          path: /api/process-question # specific path instead of wildcard '*'
+          path: /api/process-question
           method: post
 
 plugins:
-  - serverless-offline # this plugin can be used for local development and testing
+  - serverless-offline
+
+custom:
+  build:
+    esbuild:
+      bundle: true
+      minify: true
+      sourcemap: false
+      target: node20
+      platform: node
+      external:
+        - aws-sdk
