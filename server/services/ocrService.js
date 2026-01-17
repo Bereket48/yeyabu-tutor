@@ -35,7 +35,11 @@ export async function runOCR(
                 },
                 {
                   type: "text",
-                  text: "This is Amharic math. Extract all visible text exactly as written. Do not explain.",
+                  text:
+                    "Extract all visible text exactly as written from this image. The text is in Amharic and contains math problems with numbers, arithmetic symbols, and expressions. " +
+                    "Occasional words or expressions in other languages may appear; include them exactly as they appear. " +
+                    "Do not translate, interpret, explain, or modify anything. Preserve all formatting, operators, expressions, symbols, and any other language exactly as they appear. " +
+                    "Return only the raw text as-is.",
                 },
               ],
             },

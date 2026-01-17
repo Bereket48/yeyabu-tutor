@@ -1,9 +1,12 @@
 {
   "dependencies": {
-    "@vendia/serverless-express": "^4.12.6"
+    "@aws-sdk/client-bedrock-agent-runtime": "^3.971.0",
+    "@vendia/serverless-express": "^4.12.6",
+    "serverless-http": "^4.0.0"
   },
   "devDependencies": {
     "serverless": "^4.30.0",
+    "serverless-esbuild": "^1.57.0",
     "serverless-offline": "^14.4.0"
   }
 }

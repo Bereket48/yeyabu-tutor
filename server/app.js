@@ -248,21 +248,20 @@
 // });
 // export default app;
 
-
 //********************************************************************************************************** */
-//*****************************************Functional OCR Confirmation************************************** */
+//*****************Functional OCR Confirmation + app.listen conditioned to development only ****************************** */
 
 import express from "express";
 import cors from "cors";
 import multer from "multer";
-import dotenv from "dotenv";
+import dotenv from "dotenv"; //not needed in Lambda
 import rateLimit from "express-rate-limit";
 import pino from "pino";
 import { BedrockRuntimeClient } from "@aws-sdk/client-bedrock-runtime";
 import { runOCR } from "./services/ocrService.js";
 import { runRAG } from "./services/ragService.js";
 
-dotenv.config();
+dotenv.config(); //not needed in Lambda
 
 /* ================================
    ENVIRONMENT VARIABLES
@@ -271,7 +270,8 @@ const ADDIS_API_KEY = process.env.ADDIS_API_KEY;
 if (!ADDIS_API_KEY) console.warn("⚠️ Missing Addis API key");
 
 const BEDROCK_OCR_MODEL_ID = process.env.BEDROCK_OCR_MODEL_ID;
-const BEDROCK_RAG_MODEL_ID = process.env.BEDROCK_RAG_MODEL_ID;
+const BEDROCK_RAG_MODEL_ARN = process.env.BEDROCK_RAG_MODEL_ARN;
+const KB_ID = process.env.KB_ID;
 
 const logger = pino({ level: "info" });
 
@@ -289,7 +289,7 @@ app.use(express.json());
 ================================ */
 const limiter = rateLimit({
   windowMs: 60 * 1000,
-  max: 5,
+  max: 2,
   standardHeaders: true,
   legacyHeaders: false,
   message: "⚠️ Too many requests, please try again later.",
@@ -402,8 +402,8 @@ app.post(
       try {
         hints = await runRAG(
           normalized.question_text,
-          bedrockClient,
-          BEDROCK_RAG_MODEL_ID,
+          BEDROCK_RAG_MODEL_ARN,
+          KB_ID,
           student_name,
           student_gender
         );
@@ -452,8 +452,13 @@ app.post(
 /* ================================
    Start server
 ================================ */
-app.listen(3001, () =>
-  logger.info({ stage: "server", message: "Server running", port: 3001 })
-);
+// app.listen(3001, () => //Lambda doesn't need this
+//   logger.info({ stage: "server", message: "Server running", port: 3001 })
+// );
+if (process.env.NODE_ENV === "development") {
+  app.listen(3001, () => {
+    logger.info({ stage: "server", message: "Dev server running", port: 3001 });
+  });
+}
 
 export default app;

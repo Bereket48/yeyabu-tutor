@@ -1,21 +1,22 @@
+service: math-assistant
+
 provider:
   name: aws
   runtime: nodejs20.x
+  timeout: 29
   region: eu-north-1
-  timeout: 30
+
   iam:
     role:
       statements:
-        # Restricted: only the OCR + RAG inference profiles
+        # Allow Bedrock inference (OCR, RAG, any model)
         - Effect: Allow
           Action:
             - bedrock:InvokeModel
             - bedrock:InvokeModelWithResponseStream
-          Resource:
-            - !Sub arn:aws:bedrock:${AWS::Region}:${AWS::AccountId}:inference-profile/${BEDROCK_OCR_MODEL_ID}
-            - !Sub arn:aws:bedrock:${AWS::Region}:${AWS::AccountId}:inference-profile/${BEDROCK_RAG_MODEL_ID}
+          Resource: "*" # wildcard avoids unresolved variable issues
 
-        # Broad permissions for Foundation Models and Knowledge Bases (needed for dynamic RAG)
+        # Broad permissions for Foundation Models and Knowledge Bases
         - Effect: Allow
           Action:
             - bedrock:ListFoundationModels
@@ -25,8 +26,39 @@ provider:
             - bedrock:ListKnowledgeBases
           Resource: "*"
 
-        # Optional: Invoke foundation models for embeddings if your code does this
-        - Effect: Allow
-          Action:
-            - bedrock:InvokeModel
-          Resource: "*"
+  environment:
+    ADDIS_API_KEY: ${env:ADDIS_API_KEY, ""}
+    BEDROCK_OCR_MODEL_ID: ${env:BEDROCK_OCR_MODEL_ID, ""}
+    BEDROCK_RAG_MODEL_ID: ${env:BEDROCK_RAG_MODEL_ID, ""}
+
+package:
+  patterns:
+    - "server/**"
+    - "!server/.env"
+    - "!server/models/**" # exclude local model files
+    - "!server/cache/**" # exclude caches
+    - "!**/*.test.js"
+    - "!client/**"
+    - "!node_modules/aws-sdk/**" # AWS SDK is built-in
+
+functions:
+  api:
+    handler: server/lambda.handler
+    events:
+      - httpApi:
+          path: /api/process-question
+          method: post
+
+plugins:
+  - serverless-offline
+
+custom:
+  build:
+    esbuild:
+      bundle: true
+      minify: true
+      sourcemap: false
+      target: node20
+      platform: node
+      external:
+        - aws-sdk

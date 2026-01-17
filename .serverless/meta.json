@@ -1,6 +1,6 @@
 {
   "C:\\Users\\Eyerusalem\\Desktop\\AWS\\Project phase\\MathAssist\\serverless.yml": {
-    "versionFramework": "4.30.0",
+    "versionFramework": "4.31.0",
     "servicePath": "C:\\Users\\Eyerusalem\\Desktop\\AWS\\Project phase\\MathAssist\\serverless.yml",
     "serviceConfigFileName": "serverless.yml",
     "service": {
@@ -8,12 +8,37 @@
       "provider": {
         "name": "aws",
         "runtime": "nodejs20.x",
-        "timeout": 40,
+        "timeout": 29,
         "region": "eu-north-1",
+        "iam": {
+          "role": {
+            "statements": [
+              {
+                "Effect": "Allow",
+                "Action": [
+                  "bedrock:InvokeModel",
+                  "bedrock:InvokeModelWithResponseStream"
+                ],
+                "Resource": "*"
+              },
+              {
+                "Effect": "Allow",
+                "Action": [
+                  "bedrock:ListFoundationModels",
+                  "bedrock:Retrieve",
+                  "bedrock:RetrieveAndGenerate",
+                  "bedrock:GetKnowledgeBase",
+                  "bedrock:ListKnowledgeBases"
+                ],
+                "Resource": "*"
+              }
+            ]
+          }
+        },
         "environment": {
           "ADDIS_API_KEY": "<REDACTED>",
-          "BEDROCK_OCR_MODEL_ID": "arn:aws:bedrock:eu-north-1:345254330226:inference-profile/eu.anthropic.claude-3-7-sonnet-20250219-v1:0",
-          "BEDROCK_RAG_MODEL_ID": "arn:aws:bedrock:eu-north-1:345254330226:inference-profile/eu.anthropic.claude-3-7-sonnet-20250219-v1:0"
+          "BEDROCK_OCR_MODEL_ID": "",
+          "BEDROCK_RAG_MODEL_ID": ""
         },
         "stage": "dev",
         "versionFunctions": true,
@@ -84,6 +109,25 @@
                               "Fn::Sub": "arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/lambda/math-assistant-dev*:*:*"
                             }
                           ]
+                        },
+                        {
+                          "Effect": "Allow",
+                          "Action": [
+                            "bedrock:InvokeModel",
+                            "bedrock:InvokeModelWithResponseStream"
+                          ],
+                          "Resource": "*"
+                        },
+                        {
+                          "Effect": "Allow",
+                          "Action": [
+                            "bedrock:ListFoundationModels",
+                            "bedrock:Retrieve",
+                            "bedrock:RetrieveAndGenerate",
+                            "bedrock:GetKnowledgeBase",
+                            "bedrock:ListKnowledgeBases"
+                          ],
+                          "Resource": "*"
                         }
                       ]
                     }
@@ -110,18 +154,18 @@
               "Properties": {
                 "Code": {
                   "S3Bucket": "serverless-framework-deployments-eu-north-1-ed37f412-e4e8",
-                  "S3Key": "serverless/math-assistant/dev/1768479723505-2026-01-15T12:22:03.505Z/math-assistant.zip"
+                  "S3Key": "serverless/math-assistant/dev/1768567369227-2026-01-16T12:42:49.227Z/math-assistant.zip"
                 },
                 "Handler": "server/lambda.handler",
                 "Runtime": "nodejs20.x",
                 "FunctionName": "math-assistant-dev-api",
                 "MemorySize": 1024,
-                "Timeout": 40,
+                "Timeout": 29,
                 "Environment": {
                   "Variables": {
                     "ADDIS_API_KEY": "<REDACTED>",
-                    "BEDROCK_OCR_MODEL_ID": "arn:aws:bedrock:eu-north-1:345254330226:inference-profile/eu.anthropic.claude-3-7-sonnet-20250219-v1:0",
-                    "BEDROCK_RAG_MODEL_ID": "arn:aws:bedrock:eu-north-1:345254330226:inference-profile/eu.anthropic.claude-3-7-sonnet-20250219-v1:0"
+                    "BEDROCK_OCR_MODEL_ID": "",
+                    "BEDROCK_RAG_MODEL_ID": ""
                   }
                 },
                 "Role": {
@@ -135,14 +179,14 @@
                 "ApiLogGroup"
               ]
             },
-            "ApiLambdaVersioncohmtNNyh4h6hpcqgpu21JQxiuXc0mLH5NlNvu83tk": {
+            "ApiLambdaVersionwwSl4tsapD8EtNTvZ984g2IFnlr5AePbMtlCLJnEWHc": {
               "Type": "AWS::Lambda::Version",
               "DeletionPolicy": "Retain",
               "Properties": {
                 "FunctionName": {
                   "Ref": "ApiLambdaFunction"
                 },
-                "CodeSha256": "6RFrZyokTCV17CfJMF/op1AIOFuYBb10VopxFcRsSj8="
+                "CodeSha256": "D5Jrk6fqC/YXi7Y/fZzrocClUnZZQ/pWJm8DZCW2O/g="
               }
             },
             "HttpApi": {
@@ -251,7 +295,7 @@
             "ApiLambdaFunctionQualifiedArn": {
               "Description": "Current Lambda function version",
               "Value": {
-                "Ref": "ApiLambdaVersioncohmtNNyh4h6hpcqgpu21JQxiuXc0mLH5NlNvu83tk"
+                "Ref": "ApiLambdaVersionwwSl4tsapD8EtNTvZ984g2IFnlr5AePbMtlCLJnEWHc"
               },
               "Export": {
                 "Name": "sls-math-assistant-dev-ApiLambdaFunctionQualifiedArn"
@@ -297,17 +341,18 @@
       },
       "package": {
         "patterns": [
-          "!client_experimental/**",
-          "!frontend/**",
           "server/**",
-          "lambda.js",
-          "app.js",
-          "package.json"
+          "!server/.env",
+          "!server/models/**",
+          "!server/cache/**",
+          "!**/*.test.js",
+          "!client/**",
+          "!node_modules/aws-sdk/**"
         ],
         "artifactsS3KeyDirname": "serverless/math-assistant/dev/code-artifacts",
         "deploymentBucket": "serverless-framework-deployments-eu-north-1-ed37f412-e4e8",
         "artifact": "C:\\Users\\Eyerusalem\\Desktop\\AWS\\Project phase\\MathAssist\\.serverless\\math-assistant.zip",
-        "artifactDirectoryName": "serverless/math-assistant/dev/1768479723505-2026-01-15T12:22:03.505Z"
+        "artifactDirectoryName": "serverless/math-assistant/dev/1768567369227-2026-01-16T12:42:49.227Z"
       },
       "functions": {
         "api": {
@@ -325,25 +370,64 @@
           "name": "math-assistant-dev-api",
           "package": {},
           "memory": 1024,
-          "timeout": 40,
+          "timeout": 29,
           "runtime": "nodejs20.x",
           "vpc": {},
-          "versionLogicalId": "ApiLambdaVersioncohmtNNyh4h6hpcqgpu21JQxiuXc0mLH5NlNvu83tk"
+          "versionLogicalId": "ApiLambdaVersionwwSl4tsapD8EtNTvZ984g2IFnlr5AePbMtlCLJnEWHc"
         }
       },
       "plugins": [
         "serverless-offline"
-      ]
+      ],
+      "custom": {
+        "build": {
+          "esbuild": {
+            "bundle": true,
+            "minify": true,
+            "sourcemap": false,
+            "target": "node20",
+            "platform": "node",
+            "external": [
+              "aws-sdk"
+            ]
+          }
+        }
+      }
     },
     "provider": {
       "name": "aws",
       "runtime": "nodejs20.x",
-      "timeout": 40,
+      "timeout": 29,
       "region": "eu-north-1",
+      "iam": {
+        "role": {
+          "statements": [
+            {
+              "Effect": "Allow",
+              "Action": [
+                "bedrock:InvokeModel",
+                "bedrock:InvokeModelWithResponseStream"
+              ],
+              "Resource": "*"
+            },
+            {
+              "Effect": "Allow",
+              "Action": [
+                "bedrock:ListFoundationModels",
+                "bedrock:Retrieve",
+                "bedrock:RetrieveAndGenerate",
+                "bedrock:GetKnowledgeBase",
+                "bedrock:ListKnowledgeBases"
+              ],
+              "Resource": "*"
+            }
+          ]
+        }
+      },
       "environment": {
         "ADDIS_API_KEY": "<REDACTED>",
-        "BEDROCK_OCR_MODEL_ID": "arn:aws:bedrock:eu-north-1:345254330226:inference-profile/eu.anthropic.claude-3-7-sonnet-20250219-v1:0",
-        "BEDROCK_RAG_MODEL_ID": "arn:aws:bedrock:eu-north-1:345254330226:inference-profile/eu.anthropic.claude-3-7-sonnet-20250219-v1:0"
+        "BEDROCK_OCR_MODEL_ID": "",
+        "BEDROCK_RAG_MODEL_ID": ""
       },
       "stage": "dev",
       "versionFunctions": true,
@@ -414,6 +498,25 @@
                             "Fn::Sub": "arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/lambda/math-assistant-dev*:*:*"
                           }
                         ]
+                      },
+                      {
+                        "Effect": "Allow",
+                        "Action": [
+                          "bedrock:InvokeModel",
+                          "bedrock:InvokeModelWithResponseStream"
+                        ],
+                        "Resource": "*"
+                      },
+                      {
+                        "Effect": "Allow",
+                        "Action": [
+                          "bedrock:ListFoundationModels",
+                          "bedrock:Retrieve",
+                          "bedrock:RetrieveAndGenerate",
+                          "bedrock:GetKnowledgeBase",
+                          "bedrock:ListKnowledgeBases"
+                        ],
+                        "Resource": "*"
                       }
                     ]
                   }
@@ -440,18 +543,18 @@
             "Properties": {
               "Code": {
                 "S3Bucket": "serverless-framework-deployments-eu-north-1-ed37f412-e4e8",
-                "S3Key": "serverless/math-assistant/dev/1768479723505-2026-01-15T12:22:03.505Z/math-assistant.zip"
+                "S3Key": "serverless/math-assistant/dev/1768567369227-2026-01-16T12:42:49.227Z/math-assistant.zip"
               },
               "Handler": "server/lambda.handler",
               "Runtime": "nodejs20.x",
               "FunctionName": "math-assistant-dev-api",
               "MemorySize": 1024,
-              "Timeout": 40,
+              "Timeout": 29,
               "Environment": {
                 "Variables": {
                   "ADDIS_API_KEY": "<REDACTED>",
-                  "BEDROCK_OCR_MODEL_ID": "arn:aws:bedrock:eu-north-1:345254330226:inference-profile/eu.anthropic.claude-3-7-sonnet-20250219-v1:0",
-                  "BEDROCK_RAG_MODEL_ID": "arn:aws:bedrock:eu-north-1:345254330226:inference-profile/eu.anthropic.claude-3-7-sonnet-20250219-v1:0"
+                  "BEDROCK_OCR_MODEL_ID": "",
+                  "BEDROCK_RAG_MODEL_ID": ""
                 }
               },
               "Role": {
@@ -465,14 +568,14 @@
               "ApiLogGroup"
             ]
           },
-          "ApiLambdaVersioncohmtNNyh4h6hpcqgpu21JQxiuXc0mLH5NlNvu83tk": {
+          "ApiLambdaVersionwwSl4tsapD8EtNTvZ984g2IFnlr5AePbMtlCLJnEWHc": {
             "Type": "AWS::Lambda::Version",
             "DeletionPolicy": "Retain",
             "Properties": {
               "FunctionName": {
                 "Ref": "ApiLambdaFunction"
               },
-              "CodeSha256": "6RFrZyokTCV17CfJMF/op1AIOFuYBb10VopxFcRsSj8="
+              "CodeSha256": "D5Jrk6fqC/YXi7Y/fZzrocClUnZZQ/pWJm8DZCW2O/g="
             }
           },
           "HttpApi": {
@@ -581,7 +684,7 @@
           "ApiLambdaFunctionQualifiedArn": {
             "Description": "Current Lambda function version",
             "Value": {
-              "Ref": "ApiLambdaVersioncohmtNNyh4h6hpcqgpu21JQxiuXc0mLH5NlNvu83tk"
+              "Ref": "ApiLambdaVersionwwSl4tsapD8EtNTvZ984g2IFnlr5AePbMtlCLJnEWHc"
             },
             "Export": {
               "Name": "sls-math-assistant-dev-ApiLambdaFunctionQualifiedArn"
@@ -634,7 +737,7 @@
       "serviceProvider": null,
       "instanceParameters": null
     },
-    "serviceRawFile": "service: math-assistant\r\n\r\nprovider:\r\n  name: aws\r\n  runtime: nodejs20.x # you can upgrade to nodejs20.x if you want\r\n  timeout: 40 # to test locally with serverless-offline\r\n  region: eu-north-1\r\n  environment:\r\n    ADDIS_API_KEY: ${env:ADDIS_API_KEY, \"\"}\r\n    BEDROCK_OCR_MODEL_ID: ${env:BEDROCK_OCR_MODEL_ID, \"\"}\r\n    BEDROCK_RAG_MODEL_ID: ${env:BEDROCK_RAG_MODEL_ID, \"\"}\r\npackage:\r\n  patterns:\r\n    - \"!client_experimental/**\"\r\n    - \"!frontend/**\"\r\n    - \"server/**\"\r\n    - \"lambda.js\"\r\n    - \"app.js\"\r\n    - \"package.json\"\r\n\r\nfunctions:\r\n  api:\r\n    handler: server/lambda.handler # <-- updated path to lambda.js inside server/\r\n    events:\r\n      - httpApi:\r\n          path: /api/process-question # specific path instead of wildcard '*'\r\n          method: post\r\n\r\nplugins:\r\n  - serverless-offline # this plugin can be used for local development and testing\r\n",
+    "serviceRawFile": "service: math-assistant\r\n\r\nprovider:\r\n  name: aws\r\n  runtime: nodejs20.x\r\n  timeout: 29\r\n  region: eu-north-1\r\n\r\n  iam:\r\n    role:\r\n      statements:\r\n        # Allow Bedrock inference (OCR, RAG, any model)\r\n        - Effect: Allow\r\n          Action:\r\n            - bedrock:InvokeModel\r\n            - bedrock:InvokeModelWithResponseStream\r\n          Resource: \"*\" # wildcard avoids unresolved variable issues\r\n\r\n        # Broad permissions for Foundation Models and Knowledge Bases\r\n        - Effect: Allow\r\n          Action:\r\n            - bedrock:ListFoundationModels\r\n            - bedrock:Retrieve\r\n            - bedrock:RetrieveAndGenerate\r\n            - bedrock:GetKnowledgeBase\r\n            - bedrock:ListKnowledgeBases\r\n          Resource: \"*\"\r\n\r\n  environment:\r\n    ADDIS_API_KEY: ${env:ADDIS_API_KEY, \"\"}\r\n    BEDROCK_OCR_MODEL_ID: ${env:BEDROCK_OCR_MODEL_ID, \"\"}\r\n    BEDROCK_RAG_MODEL_ID: ${env:BEDROCK_RAG_MODEL_ID, \"\"}\r\n\r\npackage:\r\n  patterns:\r\n    - \"server/**\"\r\n    - \"!server/.env\"\r\n    - \"!server/models/**\" # exclude local model files\r\n    - \"!server/cache/**\" # exclude caches\r\n    - \"!**/*.test.js\"\r\n    - \"!client/**\"\r\n    - \"!node_modules/aws-sdk/**\" # AWS SDK is built-in\r\n\r\nfunctions:\r\n  api:\r\n    handler: server/lambda.handler\r\n    events:\r\n      - httpApi:\r\n          path: /api/process-question\r\n          method: post\r\n\r\nplugins:\r\n  - serverless-offline\r\n\r\ncustom:\r\n  build:\r\n    esbuild:\r\n      bundle: true\r\n      minify: true\r\n      sourcemap: false\r\n      target: node20\r\n      platform: node\r\n      external:\r\n        - aws-sdk\r\n",
     "command": [
       "deploy"
     ],
@@ -649,12 +752,12 @@
     "serviceProviderAwsCfStackName": "math-assistant-dev",
     "serviceProviderAwsCfStackId": "arn:aws:cloudformation:eu-north-1:345254330226:stack/math-assistant-dev/cf928220-f20c-11f0-92af-0e8b8c642f4d",
     "serviceProviderAwsCfStackCreated": "2026-01-15T12:22:08.883Z",
-    "serviceProviderAwsCfStackUpdated": null,
-    "serviceProviderAwsCfStackStatus": "CREATE_COMPLETE",
+    "serviceProviderAwsCfStackUpdated": "2026-01-16T12:25:33.143Z",
+    "serviceProviderAwsCfStackStatus": "UPDATE_COMPLETE",
     "serviceProviderAwsCfStackOutputs": [
       {
         "OutputKey": "ApiLambdaFunctionQualifiedArn",
-        "OutputValue": "arn:aws:lambda:eu-north-1:345254330226:function:math-assistant-dev-api:4",
+        "OutputValue": "arn:aws:lambda:eu-north-1:345254330226:function:math-assistant-dev-api:8",
         "Description": "Current Lambda function version",
         "ExportName": "sls-math-assistant-dev-ApiLambdaFunctionQualifiedArn"
       },
@@ -743,6 +846,25 @@
                           "Fn::Sub": "arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/lambda/math-assistant-dev*:*:*"
                         }
                       ]
+                    },
+                    {
+                      "Effect": "Allow",
+                      "Action": [
+                        "bedrock:InvokeModel",
+                        "bedrock:InvokeModelWithResponseStream"
+                      ],
+                      "Resource": "*"
+                    },
+                    {
+                      "Effect": "Allow",
+                      "Action": [
+                        "bedrock:ListFoundationModels",
+                        "bedrock:Retrieve",
+                        "bedrock:RetrieveAndGenerate",
+                        "bedrock:GetKnowledgeBase",
+                        "bedrock:ListKnowledgeBases"
+                      ],
+                      "Resource": "*"
                     }
                   ]
                 }
@@ -769,18 +891,18 @@
           "Properties": {
             "Code": {
               "S3Bucket": "serverless-framework-deployments-eu-north-1-ed37f412-e4e8",
-              "S3Key": "serverless/math-assistant/dev/1768479723505-2026-01-15T12:22:03.505Z/math-assistant.zip"
+              "S3Key": "serverless/math-assistant/dev/1768567369227-2026-01-16T12:42:49.227Z/math-assistant.zip"
             },
             "Handler": "server/lambda.handler",
             "Runtime": "nodejs20.x",
             "FunctionName": "math-assistant-dev-api",
             "MemorySize": 1024,
-            "Timeout": 40,
+            "Timeout": 29,
             "Environment": {
               "Variables": {
                 "ADDIS_API_KEY": "<REDACTED>",
-                "BEDROCK_OCR_MODEL_ID": "arn:aws:bedrock:eu-north-1:345254330226:inference-profile/eu.anthropic.claude-3-7-sonnet-20250219-v1:0",
-                "BEDROCK_RAG_MODEL_ID": "arn:aws:bedrock:eu-north-1:345254330226:inference-profile/eu.anthropic.claude-3-7-sonnet-20250219-v1:0"
+                "BEDROCK_OCR_MODEL_ID": "",
+                "BEDROCK_RAG_MODEL_ID": ""
               }
             },
             "Role": {
@@ -794,14 +916,14 @@
             "ApiLogGroup"
           ]
         },
-        "ApiLambdaVersioncohmtNNyh4h6hpcqgpu21JQxiuXc0mLH5NlNvu83tk": {
+        "ApiLambdaVersionwwSl4tsapD8EtNTvZ984g2IFnlr5AePbMtlCLJnEWHc": {
           "Type": "AWS::Lambda::Version",
           "DeletionPolicy": "Retain",
           "Properties": {
             "FunctionName": {
               "Ref": "ApiLambdaFunction"
             },
-            "CodeSha256": "6RFrZyokTCV17CfJMF/op1AIOFuYBb10VopxFcRsSj8="
+            "CodeSha256": "D5Jrk6fqC/YXi7Y/fZzrocClUnZZQ/pWJm8DZCW2O/g="
           }
         },
         "HttpApi": {
@@ -910,7 +1032,7 @@
         "ApiLambdaFunctionQualifiedArn": {
           "Description": "Current Lambda function version",
           "Value": {
-            "Ref": "ApiLambdaVersioncohmtNNyh4h6hpcqgpu21JQxiuXc0mLH5NlNvu83tk"
+            "Ref": "ApiLambdaVersionwwSl4tsapD8EtNTvZ984g2IFnlr5AePbMtlCLJnEWHc"
           },
           "Export": {
             "Name": "sls-math-assistant-dev-ApiLambdaFunctionQualifiedArn"
